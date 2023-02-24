@@ -25,11 +25,22 @@ CONFIG_BCMDHD=m
 # CONFIG_BCM4359 is not set
 # CONFIG_BCM4362 is not set
 # CONFIG_BCM4375 is not set
-CONFIG_BCMDHD_FW_PATH="\"/vendor/etc/wifi/fw_bcmdhd.bin\""
-CONFIG_BCMDHD_NVRAM_PATH="\"/vendor/etc/wifi/bcmdhd.cal\""
-CONFIG_BCMDHD_CLM_PATH="\"/vendor/etc/wifi/bcmdhd_clm.blob\""
-CONFIG_BCMDHD_CONFIG_PATH="\"/vendor/etc/wifi/wlan_config.ini\""
-CONFIG_BCMDHD_MAP_PATH="\"/vendor/etc/wifi/fw_bcmdhd.map\""
+CONFIG_GOOGLE_CUSTOM=y
+ifneq ($(CONFIG_GOOGLE_CUSTOM),)
+ DHDCFLAGS += -DDHD_LINUX_STD_FW_API
+ DHDCFLAGS += -DDHD_FW_NAME="\"fw_bcmdhd.bin\""
+ DHDCFLAGS += -DDHD_NVRAM_NAME="\"bcmdhd.cal\""
+ DHDCFLAGS += -DDHD_CLM_NAME="\"bcmdhd_clm.blob\""
+ DHDCFLAGS += -DDHD_MAP_NAME="\"fw_bcmdhd.map\""
+ DHDCFLAGS += -DFILTER_IE_NAME="\"filter_ie\""
+else
+ CONFIG_BCMDHD_FW_PATH="\"/vendor/etc/wifi/fw_bcmdhd.bin\""
+ CONFIG_BCMDHD_NVRAM_PATH="\"/vendor/etc/wifi/bcmdhd.cal\""
+ CONFIG_BCMDHD_CLM_PATH="\"/vendor/etc/wifi/bcmdhd_clm.blob\""
+ CONFIG_BCMDHD_CONFIG_PATH="\"/vendor/etc/wifi/wlan_config.ini\""
+ CONFIG_BCMDHD_MAP_PATH="\"/vendor/etc/wifi/fw_bcmdhd.map\""
+endif
+
 CONFIG_BROADCOM_WIFI_RESERVED_MEM=y
 # CONFIG_DHD_USE_STATIC_BUF is not set
 CONFIG_DHD_USE_SCHED_SCAN=y
@@ -42,6 +53,12 @@ CONFIG_BCMDHD_PREALLOC_MEMDUMP=y
 # CONFIG_BCMDHD_OOB_HOST_WAKE is not set
 CONFIG_BCMDHD_SDIO=y
 
+ifneq ($(CONFIG_GOOGLE_CUSTOM),)
+	DHDCFLAGS += -DDHD_MODULE_INIT_FORCE_SUCCESS
+	DHDCFLAGS += -DBOARD_MODULAR_INIT
+	# Dongle init fail
+	DHDCFLAGS += -DPOWERUP_MAX_RETRY=0
+endif
 
 DHDCFLAGS += -DCONFIG_BCMDHD_FW_PATH=$(CONFIG_BCMDHD_FW_PATH)
 DHDCFLAGS += -DCONFIG_BCMDHD_NVRAM_PATH=$(CONFIG_BCMDHD_NVRAM_PATH)
@@ -1009,6 +1026,10 @@ DHDOFILES := dhd_pno.o dhd_common.o dhd_ip.o dhd_custom_gpio.o \
     dhd_debug_linux.o wl_cfgnan.o dhd_mschdbg.o bcmbloom.o dhd_dbg_ring.o bcmstdlib_s.o \
     dhd_linux_exportfs.o \
     dhd_linux_tx.o dhd_linux_rx.o dhd_log_dump.o fwpkg_utils.o linuxerrmap.o
+
+ifneq ($(CONFIG_GOOGLE_CUSTOM),)
+ DHDOFILES += dhd_custom_google.o
+endif
 
 # This file will be here only for internal builds and sets flags which may
 # affect subsequent behavior. See extended comment within it for details.
