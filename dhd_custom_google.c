@@ -31,6 +31,7 @@
 #include <linux/delay.h>
 #include <linux/err.h>
 #include <linux/gpio.h>
+#include <linux/mmc/host.h>
 #include <linux/skbuff.h>
 #include <linux/fcntl.h>
 #include <linux/fs.h>
@@ -180,10 +181,23 @@ dhd_wlan_reset(int onoff)
 	return 0;
 }
 
+/* function is defined in drivers/mmc/core/core.c */
+extern void mmc_detect_change(struct mmc_host *host, unsigned long delay);
+extern struct mmc_host *msm_wifi_mmc_host_get(void);
+
 static int
 dhd_wlan_set_carddetect(int val)
 {
-        return 0;
+	struct mmc_host *mmc = NULL;
+	if (NULL == (mmc = msm_wifi_mmc_host_get())) {
+		return -ENODEV;
+	}
+	// The wifi card is marked to unremovable in dtsi, but the wifi card
+	// didn't ready when mmc host driver has been probed. Force
+	// rescan_entered to 0 to trigger detect wifi card.
+	mmc->rescan_entered = 0;
+	mmc_detect_change(mmc, 0 /* no delay */);
+	return 0;
 }
 
 #ifdef BCMSDIO
