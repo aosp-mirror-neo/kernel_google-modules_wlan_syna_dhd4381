@@ -1130,6 +1130,7 @@ dhdsdio_set_wakeupctrl(dhd_bus_t *bus)
 {
 	uint8 val;
 	int err = 0;
+	UNUSED_PARAMETER(val);
 
 	/* programme the wakeup wait */
 	val = bcmsdh_cfg_read(bus->sdh, SDIO_FUNC_1, SBSDIO_FUNC1_WAKEUPCTRL, NULL);

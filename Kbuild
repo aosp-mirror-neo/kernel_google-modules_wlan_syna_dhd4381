@@ -192,6 +192,9 @@ DHDCFLAGS += -DDHD_COREDUMP
 #################
 # Common feature
 #################
+# Enable MLO Backport
+DHDCFLAGS += -DCFG80211_BKPORT_MLO
+
 DHDCFLAGS += -DWL_VIRTUAL_APSTA
 
 DHDCFLAGS += -DEWP_ECNTRS_LOGGING

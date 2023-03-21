@@ -1006,10 +1006,10 @@ static inline void do_gettimeofday(struct timeval *tv)
 #define PDE_DATA(inode)		NULL
 #endif /* (LINUX_VERSION_CODE < KERNEL_VERSION(3, 10, 0)) */
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 19, 0) || defined(CFG80211_BKPORT_MLO)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 19, 2) || defined(CFG80211_BKPORT_MLO)
 #define	WDEV_CLIENT(wdev, field)	(wdev->u.client.field)
 #else
 #define	WDEV_CLIENT(wdev, field)		(wdev->field)
-#endif /* LINUX_VER >= 5.19 || CFG80211_BKPORT_MLO */
+#endif /* LINUX_VER >= 5.19.2 || CFG80211_BKPORT_MLO */
 
 #endif /* _linuxver_h_ */
