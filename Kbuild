@@ -57,8 +57,6 @@ CONFIG_BCMDHD_SDIO=y
 ifneq ($(CONFIG_GOOGLE_CUSTOM),)
 	DHDCFLAGS += -DDHD_MODULE_INIT_FORCE_SUCCESS
 	DHDCFLAGS += -DBOARD_MODULAR_INIT
-	# Dongle init fail
-	DHDCFLAGS += -DPOWERUP_MAX_RETRY=0
 endif
 
 DHDCFLAGS += -DCONFIG_BCMDHD_FW_PATH=$(CONFIG_BCMDHD_FW_PATH)
@@ -1031,10 +1029,6 @@ DHDOFILES := dhd_pno.o dhd_common.o dhd_ip.o dhd_custom_gpio.o \
     dhd_linux_exportfs.o \
     dhd_linux_tx.o dhd_linux_rx.o dhd_log_dump.o fwpkg_utils.o linuxerrmap.o
 
-ifneq ($(CONFIG_GOOGLE_CUSTOM),)
- DHDOFILES += dhd_custom_google.o
-endif
-
 # This file will be here only for internal builds and sets flags which may
 # affect subsequent behavior. See extended comment within it for details.
 _dhd_lx_mk_dir := $(dir $(lastword $(MAKEFILE_LIST)))
@@ -1057,7 +1051,7 @@ ifneq ($(filter -DDHD_STATUS_LOGGING,$(DHDCFLAGS)),)
 	DHDOFILES += dhd_statlog.o
 endif
 
-ifneq ($(CONFIG_SOC_GOOGLE),)
+ifneq ($(filter y, $(CONFIG_SOC_GOOGLE) $(CONFIG_GOOGLE_CUSTOM)),)
 	DHDOFILES += dhd_custom_google.o
 else ifneq ($(CONFIG_ARCH_HISI),)
 	DHDOFILES += dhd_custom_hikey.o
