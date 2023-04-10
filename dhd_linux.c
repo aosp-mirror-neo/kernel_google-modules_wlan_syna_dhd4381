@@ -12529,10 +12529,10 @@ done:
 	return ret;
 }
 
-#if defined(BCMPCIE)
+#if defined(BCMPCIE) || defined(BCMSDIO)
 /* Deafult enable preinit optimisation */
 #define DHD_PREINIT_OPTIMISATION
-#endif /* BCMPCIE */
+#endif /* BCMPCIE || BCMSDIO */
 
 int
 dhd_preinit_ioctls(dhd_pub_t *dhd)
