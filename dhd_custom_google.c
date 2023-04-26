@@ -36,6 +36,8 @@
 #include <linux/fcntl.h>
 #include <linux/fs.h>
 #include <linux/of_gpio.h>
+#include <linux/of_device.h>
+#include <linux/pinctrl/consumer.h>
 #ifdef CONFIG_WIFI_CONTROL_FUNC
 #include <linux/wlan_plat.h>
 #else
@@ -48,13 +50,11 @@
 #include <linux/list.h>
 #endif /* DHD_COREDUMP */
 
+
 #ifdef CONFIG_BROADCOM_WIFI_RESERVED_MEM
 extern int dhd_init_wlan_mem(void);
 extern void *dhd_wlan_mem_prealloc(int section, unsigned long size);
 #endif /* CONFIG_BROADCOM_WIFI_RESERVED_MEM */
-
-#define WLAN_REG_ON_GPIO		99
-#define WLAN_HOST_WAKE_GPIO		9
 
 static int wlan_reg_on = -1;
 #define DHD_DT_COMPAT_ENTRY		"android,syna_wlan"
@@ -178,12 +178,37 @@ dhd_wifi_init_gpio(void)
 	/* ========== WLAN_PWR_EN ============ */
 	char *wlan_node = DHD_DT_COMPAT_ENTRY;
 	struct device_node *root_node = NULL;
+	struct platform_device *wlan_pdev = NULL;
+	struct pinctrl_state *wlan_gpios_default_state;
 
 	root_node = of_find_compatible_node(NULL, NULL, wlan_node);
 	if (!root_node) {
 		DHD_ERROR(("failed to get device node of SYNA WLAN\n"));
 		return -ENODEV;
 	}
+
+/* The current design on CONFIG_SOC_GOOGLE is executing pinctrl in PCIe driver.
+(Not this project). Since we are using SDIO as bus, so pinctrl is handled
+in the wlan driver(here).
+Note: Review it when enabling CONFIG_SOC_GOOGLE.
+*/
+#ifndef CONFIG_SOC_GOOGLE
+	/* Lookup the wlan device */
+	wlan_pdev = of_find_device_by_node(root_node);
+	if (!wlan_pdev) {
+		DHD_ERROR(("failed to get device of SYNA WLAN\n"));
+		return -ENODEV;
+	}
+	/* Lookup the default state pins settings*/
+	wlan_gpios_default_state = pinctrl_lookup_state(
+		devm_pinctrl_get(&wlan_pdev->dev), "default");
+	/* Actually write the default configuration to hardware */
+	if (pinctrl_select_state(devm_pinctrl_get(&wlan_pdev->dev),
+							 wlan_gpios_default_state)) {
+		DHD_ERROR(("Invalid initial wlan pins to default configuration\n"));
+		return -ENODEV;
+	}
+#endif
 
 	wlan_reg_on = of_get_named_gpio(root_node, WIFI_WL_REG_ON_PROPNAME, 0);
 	if (!gpio_is_valid(wlan_reg_on)) {
