@@ -43,6 +43,10 @@
 #endif /* CONFIG_WIFI_CONTROL_FUNC */
 #include <dhd_dbg.h>
 #include <dhd.h>
+#ifdef DHD_COREDUMP
+#include <soc/qcom/qcom_ramdump.h>
+#include <linux/list.h>
+#endif /* DHD_COREDUMP */
 
 #ifdef CONFIG_BROADCOM_WIFI_RESERVED_MEM
 extern int dhd_init_wlan_mem(void);
@@ -61,6 +65,16 @@ static int wlan_host_wake_up = -1;
 static int wlan_host_wake_irq = 0;
 #endif /* CONFIG_BCMDHD_OOB_HOST_WAKE */
 #define WIFI_WLAN_HOST_WAKE_PROPNAME    "wl_host_wake"
+
+#ifdef DHD_COREDUMP
+#define DEVICE_NAME "wlan"
+
+void *qcom_create_ramdump_device(const char *dev_name, struct device *parent);
+void qcom_destroy_ramdump_device(void *dev);
+int qcom_dump(struct list_head *head, struct device *dev);
+
+static struct device *ramdump_dev;
+#endif /* DHD_COREDUMP */
 
 #ifdef GET_CUSTOM_MAC_ENABLE
 
@@ -135,6 +149,27 @@ dhd_wlan_init_mac_addr(void)
     return 0;
 }
 #endif /* GET_CUSTOM_MAC_ENABLE */
+
+#ifdef DHD_COREDUMP
+/* trigger coredump */
+static int
+dhd_set_coredump(const char *buf, int buf_len, const char *info)
+{
+	struct qcom_dump_segment segment;
+	struct list_head head;
+
+	if (ramdump_dev) {
+		INIT_LIST_HEAD(&head);
+		memset(&segment, 0, sizeof(segment));
+		segment.va = (void *) buf;
+		segment.size = buf_len;
+		list_add(&segment.node, &head);
+
+		qcom_dump(&head, ramdump_dev);
+	}
+	return 0;
+}
+#endif /* DHD_COREDUMP */
 
 static int
 dhd_wifi_init_gpio(void)
@@ -311,6 +346,9 @@ struct wifi_platform_data dhd_wlan_control = {
 	.set_power	= dhd_wlan_power,
 	.set_reset	= dhd_wlan_reset,
 	.set_carddetect	= dhd_wlan_set_carddetect,
+#ifdef DHD_COREDUMP
+	.set_coredump = dhd_set_coredump,
+#endif /* DHD_COREDUMP */
 #ifdef CONFIG_BROADCOM_WIFI_RESERVED_MEM
 	.mem_prealloc	= dhd_wlan_mem_prealloc,
 #endif /* CONFIG_BROADCOM_WIFI_RESERVED_MEM */
@@ -340,6 +378,12 @@ dhd_wlan_init(void)
 	int ret;
 
 	DHD_INFO(("%s: START.......\n", __FUNCTION__));
+#ifdef DHD_COREDUMP
+	ramdump_dev = qcom_create_ramdump_device(DEVICE_NAME, NULL);
+	if (!ramdump_dev)
+		DHD_ERROR(("Unable to create %s ramdump device.\n", DEVICE_NAME));
+
+#endif /* DHD_COREDUMP */
 
 	ret = dhd_wifi_init_gpio();
 	if (ret < 0) {
@@ -384,5 +428,10 @@ dhd_wlan_deinit(void)
 		dhd_wlan_set_reg_off();
 		gpio_free(wlan_reg_on);
 	}
+
+#ifdef DHD_COREDUMP
+	if (ramdump_dev)
+		qcom_destroy_ramdump_device(ramdump_dev);
+#endif /* DHD_COREDUMP */
 	return 0;
 }
