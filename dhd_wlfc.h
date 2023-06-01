@@ -32,7 +32,11 @@
 
 #define KERNEL_THREAD_RETURN_TYPE int
 
-typedef int (*f_commitpkt_t)(struct dhd_bus *, void* p);
+#if defined(BCMDBUS)
+typedef int (*f_commitpkt_t)(dhd_pub_t *dhdp, void* p);
+#else
+typedef int (*f_commitpkt_t)(struct dhd_bus *bus, void* p);
+#endif
 typedef bool (*f_processpkt_t)(void* p, void* arg);
 
 #define WLFC_UNSUPPORTED -9999

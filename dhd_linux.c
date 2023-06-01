@@ -219,9 +219,9 @@ static int dhd_wait_for_file_dump(dhd_pub_t *dhdp);
 #endif /* CTFPOOL */
 #endif /* BCM_ROUTER_DHD && HNDCTF */
 
-#ifdef BCMDBG
+#if defined(BCMDBG) && defined(DHD_MACDBG)
 #include <dhd_macdbg.h>
-#endif /* BCMDBG */
+#endif /* BCMDBG && DHD_MACDBG */
 
 #ifdef DHD_EVENT_LOG_FILTER
 #include <dhd_event_log_filter.h>
@@ -463,9 +463,15 @@ uint dhd_download_fw_on_driverload = TRUE;
 /* Definitions to provide path to the firmware and nvram
  * example nvram_path[MOD_PARAM_PATHLEN]="/projects/wlan/nvram.txt"
  */
-char firmware_path[MOD_PARAM_PATHLEN];
-char nvram_path[MOD_PARAM_PATHLEN];
-char clm_path[MOD_PARAM_PATHLEN];
+#ifdef DHD_LINUX_STD_FW_API
+char firmware_path[MOD_PARAM_PATHLEN] = DHD_FW_NAME;
+char nvram_path[MOD_PARAM_PATHLEN] = DHD_NVRAM_NAME;
+char clm_path[MOD_PARAM_PATHLEN] = DHD_CLM_NAME;
+#else
+char firmware_path[MOD_PARAM_PATHLEN] = CONFIG_BCMDHD_FW_PATH;
+char nvram_path[MOD_PARAM_PATHLEN] = CONFIG_BCMDHD_NVRAM_PATH;
+char clm_path[MOD_PARAM_PATHLEN] = CONFIG_BCMDHD_CLM_PATH;
+#endif /* DHD_LINUX_STD_FW_API */
 char signature_path[MOD_PARAM_PATHLEN];
 #ifdef DHD_UCODE_DOWNLOAD
 char ucode_path[MOD_PARAM_PATHLEN];
@@ -5213,7 +5219,8 @@ static bool dhd_check_hang(struct net_device *net, dhd_pub_t *dhdp, int error)
 	return FALSE;
 }
 
-#if defined(DBG_PKT_MON) && defined(PCIE_FULL_DONGLE)
+#if defined(DBG_PKT_MON)
+#ifdef PCIE_FULL_DONGLE
 void
 dhd_80211_mon_pkt(dhd_pub_t *dhdp, host_rxbuf_cmpl_t* msg, void *pkt, int ifidx)
 {
@@ -5229,7 +5236,30 @@ dhd_80211_mon_pkt(dhd_pub_t *dhdp, host_rxbuf_cmpl_t* msg, void *pkt, int ifidx)
 		DHD_DBG_PKT_MON_RX(dhdp, (struct sk_buff *)pkt, FRAME_TYPE_80211_MGMT);
 	}
 }
-#endif /* DBG_PKT_MON && PCIE_FULL_DONGLE */
+#else
+bool
+dhd_80211_mon_pkt(dhd_pub_t *dhdp, void *pkt, int ifidx)
+{
+	/* Distinguish rx/tx frame */
+	wl_aml_header_v1_t hdr;
+
+	hdr = *(wl_aml_header_v1_t *)PKTDATA(dhdp->osh, pkt);
+	if (hdr.version == WL_AML_HEADER_VERSION) {
+		if (hdr.flags & WL_AML_F_MGMT) {
+			PKTPULL(dhdp->osh, pkt, sizeof(hdr));
+			if (hdr.flags & WL_AML_F_DIRECTION) {
+				bool ack = !!(hdr.flags & WL_AML_F_ACKED);
+				DHD_DBG_PKT_MON_TX(dhdp, pkt, 0, FRAME_TYPE_80211_MGMT, (uint8)ack);
+			} else {
+				DHD_DBG_PKT_MON_RX(dhdp, (struct sk_buff *)pkt, FRAME_TYPE_80211_MGMT);
+			}
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+#endif
+#endif /* DBG_PKT_MON */
 
 #ifdef WL_MONITOR
 bool
@@ -5912,11 +5942,11 @@ int dhd_ioctl_process(dhd_pub_t *pub, int ifidx, dhd_ioctl_t *ioc, void *data_bu
 		} else if (strncmp("nreqd", data_buf, 6) == 0) {
 			bcopy(((uint8 *)data_buf)+6, &int_val, sizeof(int_val));
 			dhd_80211_mode_update(pub, ifidx, -1, -1, -1, -1, OMC_HT);
-		} else if ((strncmp("mode_reqd", data_buf, 10) == 0)
+		} else if ((strncmp("mode_reqd", data_buf, 10) == 0) &&
 #if defined(WL_CFG80211)
-			&& IS_AP_IFACE(net->ieee80211_ptr)
+			IS_AP_IFACE(net->ieee80211_ptr) &&
 #endif // defined(WL_CFG80211)
-			&& 1) {
+			1) {
 			bcopy(((uint8 *)data_buf)+10, &int_val, sizeof(int_val));
 			dhd_80211_mode_update(pub, ifidx, -1, -1, -1, -1, int_val);
 		}
@@ -6990,14 +7020,22 @@ dhd_open(struct net_device *net)
 		dhd->iflist[ifidx]->net->features |= NETIF_F_GRO;
 #endif /* ENABLE_DHD_GRO */
 
+		dhd->iflist[ifidx]->net->features |= NETIF_F_RXCSUM;
+//		dhd->iflist[ifidx]->net->features |= NETIF_F_HW_CSUM;
+
 #if defined(DHD_LB_RXP)
 		__skb_queue_head_init(&dhd->rx_pend_queue);
 		skb_queue_head_init(&dhd->rx_emerge_queue);
 		if (dhd->rx_napi_netdev == NULL) {
 			dhd->rx_napi_netdev = dhd->iflist[ifidx]->net;
 			memset(&dhd->rx_napi_struct, 0, sizeof(struct napi_struct));
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 19, 0)
+			netif_napi_add_weight(dhd->rx_napi_netdev, &dhd->rx_napi_struct,
+				dhd_napi_poll, dhd_napi_weight);
+#else
 			netif_napi_add(dhd->rx_napi_netdev, &dhd->rx_napi_struct,
 				dhd_napi_poll, dhd_napi_weight);
+#endif /* LINUX_VERSION_CODE >= KERNEL_VERSION(5, 19, 0) */
 			DHD_INFO(("%s napi<%p> enabled ifp->net<%p,%s> dhd_napi_weight: %d\n",
 				__FUNCTION__, &dhd->rx_napi_struct, net,
 				net->name, dhd_napi_weight));
@@ -7458,9 +7496,7 @@ dhd_update_iflist_info(dhd_pub_t *dhdp, struct net_device *ndev, int ifidx,
 		DHD_ERROR(("ifp ptr already present for ifidx:%d\n", ifidx));
 		ASSERT(0);
 		dhdp->hang_reason = HANG_REASON_IFACE_ADD_FAILURE;
-		#ifdef OEM_ANDROID
 		net_os_send_hang_message(ifp->net);
-		#endif /* OEM_ANDROID */
 		return -EINVAL;
 	}
 
@@ -8906,6 +8942,13 @@ dhd_attach(osl_t *osh, struct dhd_bus *bus, uint bus_hdrlen)
 #ifdef RX_PKT_POOL
 	dhd_rx_pktpool_init(dhd);
 #endif /* RX_PKT_POOL */
+#ifdef WL_CFGVENDOR_SEND_HANG_EVENT
+	dhd->pub.hang_info = MALLOCZ(osh, VENDOR_SEND_HANG_EXT_INFO_LEN);
+	if (dhd->pub.hang_info == NULL) {
+		DHD_ERROR(("%s: alloc hang_info failed\n", __FUNCTION__));
+		goto fail;
+	}
+#endif /* WL_CFGVENDOR_SEND_HANG_EVENT */
 
 	if (dhd_sta_pool_init(&dhd->pub, DHD_MAX_STA) != BCME_OK) {
 		DHD_ERROR(("%s: Initializing %u sta\n", __FUNCTION__, DHD_MAX_STA));
@@ -9131,12 +9174,12 @@ dhd_attach(osl_t *osh, struct dhd_bus *bus, uint bus_hdrlen)
 	INIT_WORK(&dhd->axi_error_dispatcher_work, dhd_axi_error_dispatcher_fn);
 #endif /* DNGL_AXI_ERROR_LOGGING && DHD_USE_WQ_FOR_DNGL_AXI_ERROR */
 
-#ifdef BCMDBG
+#if defined(BCMDBG) && defined(DHD_MACDBG)
 	if (dhd_macdbg_attach(&dhd->pub) != BCME_OK) {
 		DHD_ERROR(("%s: dhd_macdbg_attach fail\n", __FUNCTION__));
 		goto fail;
 	}
-#endif /* BCMDBG */
+#endif /* BCMDBG && DHD_MACDBG */
 
 #ifdef REPORT_FATAL_TIMEOUTS
 	init_dhd_timeouts(&dhd->pub);
@@ -9280,9 +9323,11 @@ bool dhd_update_fw_nv_path(dhd_info_t *dhdinfo)
 {
 	int fw_len;
 	int nv_len;
+	int clm_len;
 	int sig_len;
 	const char *fw = NULL;
 	const char *nv = NULL;
+	const char *clm = NULL;
 #ifdef DHD_UCODE_DOWNLOAD
 	int uc_len;
 	const char *uc = NULL;
@@ -9290,6 +9335,7 @@ bool dhd_update_fw_nv_path(dhd_info_t *dhdinfo)
 	wifi_adapter_info_t *adapter = dhdinfo->adapter;
 	int fw_path_len = sizeof(dhdinfo->fw_path);
 	int nv_path_len = sizeof(dhdinfo->nv_path);
+	int clm_path_len = sizeof(dhdinfo->clm_path);
 	int sig_path_len = sizeof(dhdinfo->sig_path);
 
 	/* Update firmware and nvram path. The path may be from adapter info or module parameter
@@ -9307,6 +9353,7 @@ bool dhd_update_fw_nv_path(dhd_info_t *dhdinfo)
 #ifdef DHD_LINUX_STD_FW_API
 		fw = DHD_FW_NAME;
 		nv = DHD_NVRAM_NAME;
+		clm = DHD_CLM_NAME;
 #else
 #ifdef CONFIG_BCMDHD_FW_PATH
 		fw = VENDOR_PATH CONFIG_BCMDHD_FW_PATH;
@@ -9314,6 +9361,9 @@ bool dhd_update_fw_nv_path(dhd_info_t *dhdinfo)
 #ifdef CONFIG_BCMDHD_NVRAM_PATH
 		nv = VENDOR_PATH CONFIG_BCMDHD_NVRAM_PATH;
 #endif /* CONFIG_BCMDHD_NVRAM_PATH */
+#ifdef CONFIG_BCMDHD_CLM_PATH
+		clm = VENDOR_PATH CONFIG_BCMDHD_CLM_PATH;
+#endif /* CONFIG_BCMDHD_CLM_PATH */
 #endif /* DHD_LINUX_STD_FW_API */
 	}
 
@@ -9349,6 +9399,13 @@ bool dhd_update_fw_nv_path(dhd_info_t *dhdinfo)
 			nvram_path[strlen(nvram_path)-1] = '\0';
 		}
 		nv = nvram_path;
+	}
+
+	if (clm_path[0] != '\0') {
+		if (clm_path[strlen(clm_path)-1] == '\n') {
+			clm_path[strlen(clm_path)-1] = '\0';
+		}
+		clm = clm_path;
 	}
 
 	if (signature_path[0] != '\0') {
@@ -9422,6 +9479,16 @@ bool dhd_update_fw_nv_path(dhd_info_t *dhdinfo)
 		}
 #endif /* DHD_USE_SINGLE_NVRAM_FILE */
 	}
+	/* CLM blob */
+	if (clm && clm[0] != '\0') {
+		clm_len = strlen(clm);
+		if (clm_len >= clm_path_len) {
+			DHD_ERROR(("clm path len exceeds max len of dhdinfo->clm_path\n"));
+			return FALSE;
+		}
+		strlcpy(dhdinfo->clm_path, clm, clm_path_len);
+	}
+
 	if (signature_path[0] != '\0') {
 		sig_len = strlen(signature_path);
 		if (sig_len >= sig_path_len) {
@@ -9447,6 +9514,7 @@ bool dhd_update_fw_nv_path(dhd_info_t *dhdinfo)
 		firmware_path[0] = '\0';
 		nvram_path[0] = '\0';
 		signature_path[0] = '\0';
+		clm_path[0] = '\0';
 	}
 #ifdef DHD_UCODE_DOWNLOAD
 	ucode_path[0] = '\0';
@@ -9461,6 +9529,10 @@ bool dhd_update_fw_nv_path(dhd_info_t *dhdinfo)
 	}
 	if (dhdinfo->nv_path[0] == '\0') {
 		DHD_ERROR(("nvram path not found\n"));
+		return FALSE;
+	}
+	if (dhdinfo->clm_path[0] == '\0') {
+		DHD_ERROR(("clm path not found\n"));
 		return FALSE;
 	}
 #endif /* BCMEMBEDIMAGE */
@@ -10410,7 +10482,7 @@ dhd_optimised_preinit_ioctls(dhd_pub_t * dhd)
 	else
 #endif /* SUPPORT_MULTIPLE_CLMBLOB */
 	{
-		apply_clm = clm_path;
+		apply_clm = dhd->info->clm_path;
 	}
 
 	if ((ret = dhd_apply_default_clm(dhd, apply_clm)) < 0) {
@@ -11262,8 +11334,18 @@ dhd_legacy_preinit_ioctls(dhd_pub_t *dhd)
 		}
 	}
 #endif /* WL_STA_ASSOC_RAND && WL_STA_INIT_RAND */
+#ifdef BCMDBUS
+	if (dhd->info->clm_path[0] == '\0') {
+		if (strlen(clm_path) > MOD_PARAM_PATHLEN) {
+			DHD_ERROR(("%s clm path exceeds max len\n", __FUNCTION__));
+			ret = BCME_BADLEN;
+			goto done;
+		}
+		strlcpy(dhd->info->clm_path, clm_path, strlen(clm_path)+1);
+	}
+#endif /* BCMDBUS */
 
-	if ((ret = dhd_apply_default_clm(dhd, clm_path)) < 0) {
+	if ((ret = dhd_apply_default_clm(dhd, dhd->info->clm_path)) < 0) {
 		DHD_ERROR(("%s: CLM set failed. Ignore and continue initialization.\n",
 			__FUNCTION__));
 	}
@@ -11936,6 +12018,8 @@ dhd_legacy_preinit_ioctls(dhd_pub_t *dhd)
 	setbit(mask, WLC_E_TXFAIL);
 #endif
 	setbit(mask, WLC_E_JOIN_START);
+	setbit(mask, WLC_E_OWE_INFO);
+	setbit(mask, WLC_E_COUNTRY_CODE_CHANGED);
 	setbit(mask, WLC_E_SCAN_COMPLETE);
 #ifdef DHD_DEBUG
 	setbit(mask, WLC_E_SCAN_CONFIRM_IND);
@@ -13519,6 +13603,11 @@ void dhd_detach(dhd_pub_t *dhdp)
 #ifdef DHD_PKTDUMP_ROAM
 	dhd_dump_pkt_deinit(dhdp);
 #endif /* DHD_PKTDUMP_ROAM */
+#ifdef WL_CFGVENDOR_SEND_HANG_EVENT
+	if (dhd->pub.hang_info) {
+		MFREE(dhd->pub.osh, dhd->pub.hang_info, VENDOR_SEND_HANG_EXT_INFO_LEN);
+	}
+#endif /* WL_CFGVENDOR_SEND_HANG_EVENT */
 #ifdef SHOW_LOGTRACE
 	/* Release the skbs from queue for WLC_E_TRACE event */
 	dhd_event_logtrace_flush_queue(dhdp);
@@ -13615,9 +13704,9 @@ void dhd_detach(dhd_pub_t *dhdp)
 	if (dhd->cih)
 		ctf_detach(dhd->cih);
 #endif /* BCM_ROUTER_DHD && HNDCTF */
-#ifdef BCMDBG
+#if defined(BCMDBG) && defined(DHD_MACDBG)
 	dhd_macdbg_detach(dhdp);
-#endif /* BCMDBG */
+#endif /* BCMDBG && DHD_MACDBG */
 
 #ifdef DUMP_IOCTL_IOV_LIST
 	dhd_iov_li_delete(dhdp, &(dhdp->dump_iovlist_head));
@@ -14007,6 +14096,10 @@ dhd_dbus_probe_cb(void *arg, const char *desc, uint32 bustype, uint32 hdrlen)
 	int ret = 0;
 	dbus_attrib_t attrib;
 	dhd_pub_t *pub = NULL;
+#if defined(WL_CFG80211)
+	struct net_device *primary_ndev;
+	BCM_REFERENCE(primary_ndev);
+#endif /* WL_CFG80211 */
 
 	DHD_TRACE(("%s: Enter\n", __FUNCTION__));
 
@@ -14030,6 +14123,17 @@ dhd_dbus_probe_cb(void *arg, const char *desc, uint32 bustype, uint32 hdrlen)
 		ret = -ENXIO;
 		goto fail;
 	}
+
+#if defined(WL_CFG80211)
+	primary_ndev =  dhd_linux_get_primary_netdev(pub);
+	if (wl_cfg80211_net_attach(primary_ndev) < 0) {
+		/* fail the init */
+		DHD_ERROR(("%s: fail the init\n", __FUNCTION__));
+		dhd_remove_if(pub, 0, TRUE);
+		ret = -ENXIO;
+		goto fail;
+	}
+#endif /* WL_CFG80211 */
 
 	pub->dbus = dbus_attach(osh, pub->rxsz, DBUS_NRXQ, DBUS_NTXQ,
 		pub->info, &dhd_dbus_cbs, NULL, NULL);
@@ -18036,7 +18140,7 @@ void dhd_set_cpucore(dhd_pub_t *dhd, int set)
 		return;
 	}
 
-	if (DPC_CPUCORE) {
+	if (DPC_CPUCORE && dhd->current_dpc) {
 		do {
 			if (set == TRUE) {
 				e_dpc = set_cpus_allowed_ptr(dhd->current_dpc,
@@ -18053,7 +18157,7 @@ void dhd_set_cpucore(dhd_pub_t *dhd, int set)
 				OSL_SLEEP(1);
 		} while (e_dpc < 0);
 	}
-	if (RXF_CPUCORE) {
+	if (RXF_CPUCORE && dhd->current_rxf) {
 		do {
 			if (set == TRUE) {
 				e_rxf = set_cpus_allowed_ptr(dhd->current_rxf,
@@ -18512,7 +18616,11 @@ dhd_mem_dump(void *handle, void *event_info, u8 event)
 		cancel_delayed_work_sync(&dhd->edl_dispatcher_work);
 #endif
 
+#ifdef DHD_USE_WARN_RATHER_THAN_BUG_ON
+		WARN_ON(1);
+#else // DHD_USE_WARN_RATHER_THAN_BUG_ON
 		BUG_ON(1);
+#endif // DHD_USE_WARN_RATHER_THAN_BUG_ON
 	}
 
 exit:
@@ -19172,7 +19280,7 @@ exit:
 }
 #endif /* BCM_ROUTER_DHD */
 
-#ifdef BCMDBG
+#if defined(BCMDBG) && defined(DHD_MACDBG)
 #define DUMPMAC_BUF_SZ (128 * 1024)
 #define DUMPMAC_FILENAME_SZ 32
 
@@ -19285,7 +19393,7 @@ dhd_schedule_macdbg_dump(dhd_pub_t *dhdp)
 	dhd_deferred_work_set_skip(dhdp->info->dhd_deferred_wq,
 		DHD_WQ_WORK_MACDBG, TRUE);
 }
-#endif /* BCMDBG */
+#endif /* BCMDBG && DHD_MACDBG */
 
 /*
  * This call is to get the memdump size so that,
@@ -20104,7 +20212,7 @@ void
 dhd_set_blob_support(dhd_pub_t *dhdp, char *fw_path)
 {
 	struct file *fp;
-	char *filepath = VENDOR_PATH CONFIG_BCMDHD_CLM_PATH;
+	char *filepath = dhdp->info->clm_path;
 
 	fp = dhd_filp_open(filepath, O_RDONLY, 0);
 	if (IS_ERR(fp) || (fp == NULL)) {
@@ -20112,7 +20220,7 @@ dhd_set_blob_support(dhd_pub_t *dhdp, char *fw_path)
 			filepath));
 		dhdp->is_blob = FALSE;
 	} else {
-		DHD_INFO(("%s: ----- blob file exists (%s) -----\n", __FUNCTION__, filepath));
+		DHD_ERROR(("%s: ----- blob file exists (%s) -----\n", __FUNCTION__, filepath));
 		dhdp->is_blob = TRUE;
 #if defined(CONCATE_BLOB)
 		strncat(fw_path, "_blob", strlen("_blob"));
@@ -22444,13 +22552,6 @@ void wifi_plat_dev_drv_shutdown(struct platform_device *pdev)
 	}
 }
 #endif /* DHD_WIFI_SHUTDOWN */
-#ifdef WL_AUTO_QOS
-void
-dhd_wl_sock_qos_set_status(dhd_pub_t *dhdp, unsigned long on_off)
-{
-	dhd_sock_qos_set_status(dhdp->info, on_off);
-}
-#endif /* WL_AUTO_QOS */
 
 #ifdef DHD_CFG80211_SUSPEND_RESUME
 void
@@ -22808,9 +22909,11 @@ static void dhd_dump_proc(struct work_struct *work_data)
 
 	DHD_GENERAL_LOCK(dhdp, flags);
 	DHD_BUS_BUSY_SET_IN_SYSFS_DUMP(dhdp);
+#ifdef DHD_LOG_DUMP
 	DHD_GENERAL_UNLOCK(dhdp, flags);
 	dhd_log_dump_trigger(dhdp, CMD_DEFAULT);
 	DHD_GENERAL_LOCK(dhdp, flags);
+#endif /* DHD_LOG_DUMP */
 	DHD_BUS_BUSY_CLEAR_IN_SYSFS_DUMP(dhdp);
 	DHD_GENERAL_UNLOCK(dhdp, flags);
 }

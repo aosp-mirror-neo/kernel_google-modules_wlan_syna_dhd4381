@@ -573,6 +573,16 @@ wl_cfg80211_data_if_mgmt(struct bcm_cfg80211 *cfg,
 		 */
 		return BCME_OK;
 	}
+#else
+#ifdef BCMDONGLEHOST
+	if (DHD_OPMODE_SUPPORTED(cfg->pub, DHD_FLAG_RSDB_MODE)) {
+		if (sec_wl_if_type == WL_IF_TYPE_AP &&
+			(new_wl_iftype == WL_IF_TYPE_AP || new_wl_iftype == WL_IF_TYPE_STA)) {
+			/* RSDB chip can allow dual apsta */
+			return BCME_OK;
+		}
+	}
+#endif /* BCMDONGLEHOST */
 #endif /* WL_DUAL_APSTA */
 
 	/* Handle secondary data link case */
@@ -3955,16 +3965,12 @@ wl_cfg80211_start_ap(
 		int  vhtmode = 0;
 		int  hemode = 0;
 		int  only_mode = 0;
-		int  primary_idx = 0;
-
-		BCM_REFERENCE(primary_idx);
 
 		/* Temporary mask since we don't want to tear down other
 		 * interface by WLC_DOWN especially the concurrent case
 		 */
-		/* Check for primary iface connected interfaces before wl down */
-		primary_idx = wl_get_bssidx_by_wdev(cfg, primary_ndev->ieee80211_ptr);
-		need_down = !dhd_is_associated(dhd, primary_idx, NULL);
+		/* Check for connected interfaces before wl down */
+		need_down = !dhd_scan_associated(dhd, dev);
 
 		WL_ERR(("Concurrent i/f operational. need_down=%d\n", need_down));
 

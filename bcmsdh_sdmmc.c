@@ -95,10 +95,12 @@ int sdio_sw_reset(sdioh_info_t *sd, struct mmc_card *card)
 #ifdef DHD_IGNORE_SD_RESET
 	// nothing to do
 #elif LINUX_VERSION_CODE > KERNEL_VERSION(4, 18, 0)
-	struct mmc_host *host = card->host;
-
 	sdio_claim_host(sd->func[0]);
-	err = mmc_sw_reset(host);
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 19, 0)
+	err = mmc_sw_reset(card);
+#else
+	err = mmc_sw_reset(card->host);
+#endif
 	sdio_release_host(sd->func[0]);
 
 	return err;

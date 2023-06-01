@@ -2026,7 +2026,7 @@ dhd_check_htput_chip(dhd_bus_t *bus)
 			htput_support = TRUE;
 			break;
 		default:
-			htput_support = FALSE;
+			htput_support = TRUE;
 	}
 
 	DHD_ERROR(("%s: htput_support:%d\n", __FUNCTION__, htput_support));
@@ -3755,6 +3755,9 @@ dhd_bus_download_firmware(struct dhd_bus *bus, osl_t *osh,
  *
  * @return BCME_OK on success
  */
+#if defined(BCM_REQUEST_FW)
+extern char clm_path[MOD_PARAM_PATHLEN];
+#endif /* BCM_REQUEST_FW */
 static int
 dhdpcie_download_firmware(struct dhd_bus *bus, osl_t *osh)
 {
@@ -3762,8 +3765,13 @@ dhdpcie_download_firmware(struct dhd_bus *bus, osl_t *osh)
 #if defined(BCM_REQUEST_FW)
 	uint chipid = bus->sih->chip;
 	uint revid = bus->sih->chiprev;
+#if defined(DHD_LINUX_STD_FW_API)
+	char fw_path[64] = "brcm/bcm";	/* path to firmware image */
+#else
 	char fw_path[64] = "/lib/firmware/brcm/bcm";	/* path to firmware image */
+#endif /* DHD_LINUX_STD_FW_API */
 	char nv_path[64];		/* path to nvram vars file */
+
 	bus->fw_path = fw_path;
 	bus->nv_path = nv_path;
 	switch (chipid) {
@@ -3782,6 +3790,16 @@ dhdpcie_download_firmware(struct dhd_bus *bus, osl_t *osh)
 			break;
 		}
 		break;
+	case BCM4381_CHIP_ID:
+		bcmstrncat(fw_path, "4381", 4);
+		switch (revid) {
+		case 1:
+			bcmstrncat(fw_path, "a0-pcie", 7);
+			break;
+		default:
+			break;
+		}
+		break;
 	default:
 		DHD_ERROR(("%s: unsupported device %x\n", __FUNCTION__,
 		chipid));
@@ -3789,8 +3807,12 @@ dhdpcie_download_firmware(struct dhd_bus *bus, osl_t *osh)
 	}
 	/* load board specific nvram file */
 	snprintf(bus->nv_path, sizeof(nv_path), "%s.nvm", fw_path);
+	/* load signature */
+	snprintf(bus->fwsig_filename, sizeof(bus->fwsig_filename), "%s.sig", fw_path);
+	/* load clm_blob */
+	snprintf(clm_path, sizeof(clm_path), "%s.clm_blob", fw_path);
 	/* load firmware */
-	snprintf(bus->fw_path, sizeof(fw_path), "%s-firmware.bin", fw_path);
+	snprintf(bus->fw_path, sizeof(fw_path), "%s.bin", fw_path);
 #endif /* BCM_REQUEST_FW */
 
 	DHD_OS_WAKE_LOCK(bus->dhd);
@@ -3852,6 +3874,9 @@ dhdpcie_download_code_file(struct dhd_bus *bus, char *pfw_path)
 		goto err;
 	}
 	DHD_ERROR(("dhd_os_get_img(Request Firmware API) success\n"));
+
+	bus->fw_download_len = fw->size;
+	bus->fw_download_addr = bus->dongle_ram_base;
 	residual_len = fw->size;
 	while (residual_len) {
 		len = MIN(residual_len, MEMBLOCK);
@@ -10430,6 +10455,58 @@ dhdpcie_bus_save_download_info(dhd_bus_t *bus, uint32 download_addr,
 } /* dhdpcie_bus_save_download_info */
 
 /* Read a binary file and write it to the specified socram dest address */
+#ifdef DHD_LINUX_STD_FW_API
+static int
+dhdpcie_download_sig_file(dhd_bus_t *bus, char *path, uint32 type)
+{
+	int bcmerror = BCME_ERROR;
+	int srcsize = 0;
+	uint32 dest_size = 0;	/* dongle RAM dest size */
+	const struct firmware *sig = NULL;
+
+	if (path == NULL || path[0] == '\0') {
+		DHD_ERROR(("%s: no file\n", __FUNCTION__));
+		bcmerror = BCME_NOTFOUND;
+		goto exit;
+	}
+
+	bcmerror = dhd_os_get_img_fwreq(&sig, bus->fwsig_filename);
+	if (bcmerror < 0) {
+		DHD_ERROR(("dhd_os_get_img(Request Firmware API) error : %d\n",
+			bcmerror));
+		goto exit;
+	}
+	DHD_ERROR(("%s: dhd_os_get_img(Request Firmware API) success. size %d.\n",
+		__func__, sig->size));
+
+	srcsize = sig->size;
+	if (srcsize <= 0 || srcsize > MEMBLOCK) {
+		DHD_ERROR(("%s: invalid fwsig size %u\n", __FUNCTION__, srcsize));
+		bcmerror = BCME_BUFTOOSHORT;
+		goto exit;
+	}
+
+	dest_size = ROUNDUP(srcsize, 4);
+	/* Write the src buffer as a rTLV to the dongle */
+	GCC_DIAGNOSTIC_PUSH_SUPPRESS_CAST();
+	bcmerror = dhdpcie_download_rtlv(bus, type, dest_size, (uint8 *)sig->data);
+	GCC_DIAGNOSTIC_POP();
+	if (bcmerror) {
+		DHD_ERROR(("%s: error %d on writing %d membytes at 0x%08x\n",
+			__FUNCTION__, bcmerror, srcsize, bus->ramtop_addr));
+		goto exit;
+	}
+
+	bus->fwsig_download_addr = bus->ramtop_addr;
+	bus->fwsig_download_len = dest_size;
+exit:
+	if (sig) {
+		dhd_os_close_img_fwreq(sig);
+	}
+
+	return bcmerror;
+}
+#else
 static int
 dhdpcie_download_sig_file(dhd_bus_t *bus, char *path, uint32 type)
 {
@@ -10498,6 +10575,7 @@ exit:
 
 	return bcmerror;
 } /* dhdpcie_download_sig_file */
+#endif /* DHD_LINUX_STD_FW_API */
 
 static int
 dhdpcie_bus_write_fwsig(dhd_bus_t *bus, char *fwsig_path, char *nvsig_path)

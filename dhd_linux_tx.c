@@ -569,6 +569,11 @@ BCMFASTPATH(dhd_start_xmit)(struct sk_buff *skb, struct net_device *net)
 	int cpuid = 0;
 	int prio = 0;
 #endif /* DHD_MQ && DHD_MQ_STATS */
+#ifndef DHD_TCP_PACING_SHIFT
+#if defined(BCMPCIE) && defined(DHD_VSDB_SKIP_ORPHAN)
+	struct bcm_cfg80211 *cfg = wl_get_cfg(net);
+#endif /* (BCMPCIE) && (DHD_VSDB_SKIP_ORPHAN) */
+#endif /* DHD_TCP_PACING_SHIFT */
 
 	DHD_TRACE(("%s: Enter\n", __FUNCTION__));
 
@@ -849,6 +854,11 @@ BCMFASTPATH(dhd_start_xmit)(struct sk_buff *skb, struct net_device *net)
 	if (skb->sk) {
 		sk_pacing_shift_update(skb->sk, DHD_DEFAULT_TCP_PACING_SHIFT);
 	}
+#else
+#if defined(BCMPCIE) && defined(DHD_VSDB_SKIP_ORPHAN)
+	if (!cfg->vsdb_mode)
+#endif /* (BCMPCIE) && (DHD_VSDB_SKIP_ORPHAN) */
+	skb_orphan(skb);
 #endif /* LINUX_VERSION_CODE >= 4.19.0 && DHD_TCP_PACING_SHIFT */
 
 #ifdef DHDTCPSYNC_FLOOD_BLK
