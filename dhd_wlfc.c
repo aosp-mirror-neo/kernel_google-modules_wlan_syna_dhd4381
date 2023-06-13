@@ -43,7 +43,7 @@
 #endif /* BCMDBUS */
 
 #include <dhd_dbg.h>
-
+#include <dhd_debug.h>
 #ifdef PROP_TXSTATUS /* a form of flow control between host and dongle */
 #include <wlfc_proto.h>
 #include <dhd_wlfc.h>
@@ -953,9 +953,8 @@ _dhd_wlfc_flow_control_check(athost_wl_status_info_t* ctx, struct pktq* pq, uint
 	/* Return for the bc/mc and unknown destinations configured by
 	 * &wlfc->destination_entries.other to prevent from out-of-boundary access
 	 * in array (BRK exception) kernel panic issue. */
-	if (if_id >= WLFC_MAX_IFNUM) {
+	if (if_id >= WLFC_MAX_IFNUM)
 		return;
-	}
 
 	if (dhdp->skip_fc && dhdp->skip_fc((void *)dhdp, if_id))
 		return;
@@ -4735,6 +4734,15 @@ int dhd_txpkt_log_and_dump(dhd_pub_t *dhdp, void* pkt, uint16 *pktfate_status)
 	pktlen -= bdc_len;
 	pktdata = pktdata + bdc_len;
 #endif /* BDC */
+
+#if defined(DBG_PKT_MON)
+	if (pktfate_status) {
+		DHD_DBG_PKT_MON_TX_STATUS(dhdp, pkt, pktid, *pktfate_status);
+	} else {
+		DHD_DBG_PKT_MON_TX(dhdp, pkt, pktid, FRAME_TYPE_ETHERNET_II, 0);
+	}
+#endif
+
 	dhd_handle_pktdata(dhdp, ifidx, pkt, pktdata, pktid, pktlen,
 		pktfate_status, NULL, NULL, TRUE, FALSE, TRUE);
 	return BCME_OK;

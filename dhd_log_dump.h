@@ -386,7 +386,7 @@ int dhd_log_flush(dhd_pub_t *dhdp, log_dump_type_t *type);
 
 extern void get_debug_dump_time(char *str);
 extern void clear_debug_dump_time(char *str);
-#if defined(DHD_PKT_LOGGING)
+#if defined(WL_CFGVENDOR_SEND_HANG_EVENT) || defined(DHD_PKT_LOGGING)
 extern void copy_debug_dump_time(char *dest, char *src);
 #endif
 

@@ -83,7 +83,7 @@ struct wl_ibss;
 /* Enable by default */
 #define WL_WTC
 
-#ifdef CONFIG_ARCH_MESON
+#if defined(CONFIG_ARCH_MESON) && defined(CONFIG_ANDROID)
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 43))
 #define CFG80211_BKPORT_MLO
 #endif /* KERNEL >= 5.15.43 */
@@ -139,6 +139,7 @@ struct wl_ibss;
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 0, 0))
 /* Use driver managed regd */
+#define WL_AUTO_COUNTRY	1
 #define WL_SELF_MANAGED_REGDOM
 #endif /* KERNEL >= 4.0 */
 

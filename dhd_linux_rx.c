@@ -655,6 +655,13 @@ dhd_rx_frame(dhd_pub_t *dhdp, int ifidx, void *pktbuf, int numpkt, uint8 chan)
 #endif /* HNDCTF */
 
 #else /* !BCM_ROUTER_DHD */
+
+#if defined(DBG_PKT_MON) && !defined(PCIE_FULL_DONGLE)
+		if (dhd_80211_mon_pkt(dhdp, pktbuf, ifidx)) {
+			continue;
+		}
+#endif
+
 #ifdef PCIE_FULL_DONGLE
 		if ((DHD_IF_ROLE_AP(dhdp, ifidx) || DHD_IF_ROLE_P2PGO(dhdp, ifidx)) &&
 			(!ifp->ap_isolate)) {

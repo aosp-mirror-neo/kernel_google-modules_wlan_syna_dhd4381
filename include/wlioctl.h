@@ -639,6 +639,10 @@ typedef struct wl_bss_info_v114 {
 	wl_eht_mcsmap_t	eht_mcsmap;		/* EHT-MCS Map for the BSS operating chan width */
 } wl_bss_info_v114_t;
 
+#ifndef WL_BSS_INFO_TYPEDEF_HAS_ALIAS
+typedef wl_bss_info_v109_t wl_bss_info_t;
+#endif
+
 #define WL_GSCAN_FULL_RESULT_VERSION	2	/* current version of wl_gscan_result_t struct */
 
 typedef struct wl_gscan_bss_info_v2 {
@@ -29648,9 +29652,10 @@ typedef struct wl_aml_header_v1 {
 #define WL_AML_HEADER_VERSION	1u
 
 /* Flags for aml header */
-#define WL_AML_F_DIRECTION 0x0001	/* This flag indicates this is Tx mgmt, otherwise Rx */
-#define WL_AML_F_ACKED     0x0002	/* This flag indicates the frame is acked */
-#define WL_AML_F_EAPOL     0x0004	/* This flag indicates the frame is wpa supplicant */
+#define WL_AML_F_DIRECTION	0x0001	/* This flag indicates this is Tx mgmt, otherwise Rx */
+#define WL_AML_F_ACKED		0x0002	/* This flag indicates the frame is acked */
+#define WL_AML_F_MGMT		0x0004	/* This flag indicates the frame is 80211 mgmt */
+#define SDIO_HLEN		12	/* Sdio Header Length */
 
 /* Version for IOVAR 'aml' */
 #define WL_AML_IOV_MAJOR_VER_1 1u

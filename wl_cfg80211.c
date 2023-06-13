@@ -559,33 +559,33 @@ static s32 wl_cfg80211_get_tx_power(struct wiphy *wiphy, s32 *dbm);
 #endif /* WL_CFG80211_P2P_DEV_IF */
 static s32 wl_cfg80211_config_default_key(struct wiphy *wiphy,
 	struct net_device *dev,
-#if defined(CFG80211_BKPORT_MLO)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0) || defined(CFG80211_BKPORT_MLO)
 	int link_id,
-#endif /* CFG80211_BKPORT_MLO */
+#endif /* LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0) || defined(CFG80211_BKPORT_MLO) */
 	u8 key_idx, bool unicast, bool multicast);
 static s32 wl_cfg80211_add_key(struct wiphy *wiphy, struct net_device *dev,
-#if defined(CFG80211_BKPORT_MLO)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0) || defined(CFG80211_BKPORT_MLO)
 	int link_id,
-#endif /* CFG80211_BKPORT_MLO */
+#endif /* LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0) || defined(CFG80211_BKPORT_MLO) */
 	u8 key_idx, bool pairwise, const u8 *mac_addr,
 	struct key_params *params);
 static s32 wl_cfg80211_del_key(struct wiphy *wiphy, struct net_device *dev,
-#if defined(CFG80211_BKPORT_MLO)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0) || defined(CFG80211_BKPORT_MLO)
 	int link_id,
-#endif /* CFG80211_BKPORT_MLO */
+#endif /* LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0) || defined(CFG80211_BKPORT_MLO) */
 	u8 key_idx, bool pairwise, const u8 *mac_addr);
 static s32 wl_cfg80211_get_key(struct wiphy *wiphy, struct net_device *dev,
-#if defined(CFG80211_BKPORT_MLO)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0) || defined(CFG80211_BKPORT_MLO)
 	int link_id,
-#endif /* CFG80211_BKPORT_MLO */
+#endif /* LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0) || defined(CFG80211_BKPORT_MLO) */
 	u8 key_idx, bool pairwise, const u8 *mac_addr,
 	void *cookie, void (*callback) (void *cookie,
 	struct key_params *params));
-static s32 wl_cfg80211_config_default_mgmt_key(struct wiphy *wiphy,
+static int wl_cfg80211_config_default_mgmt_key(struct wiphy *wiphy,
 	struct net_device *dev,
-#if defined(CFG80211_BKPORT_MLO)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0) || defined(CFG80211_BKPORT_MLO)
 	int link_id,
-#endif /* CFG80211_BKPORT_MLO */
+#endif /* LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0) || defined(CFG80211_BKPORT_MLO) */
 	u8 key_idx);
 #if defined(WL_SUPPORT_BACKPORTED_KPATCHES) || (LINUX_VERSION_CODE >= KERNEL_VERSION(3, \
 	2, 0))
@@ -1227,8 +1227,7 @@ static struct ieee80211_sband_iftype_data __wl_he_cap = {
 #endif /* LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0) */
 
 			.phy_cap_info[0] =
-			IEEE80211_HE_PHY_CAP0_CHANNEL_WIDTH_SET_40MHZ_80MHZ_IN_5G |
-			IEEE80211_HE_PHY_CAP0_CHANNEL_WIDTH_SET_160MHZ_IN_5G,
+			IEEE80211_HE_PHY_CAP0_CHANNEL_WIDTH_SET_40MHZ_80MHZ_IN_5G,
 			.phy_cap_info[1] =
 			IEEE80211_HE_PHY_CAP1_DEVICE_CLASS_A |
 			IEEE80211_HE_PHY_CAP1_LDPC_CODING_IN_PAYLOAD,
@@ -1268,8 +1267,6 @@ static struct ieee80211_sband_iftype_data __wl_he_cap = {
 			.he_mcs_nss_supp = {
 			.rx_mcs_80 = cpu_to_le16(0xfffa),
 			.tx_mcs_80 = cpu_to_le16(0xfffa),
-			.rx_mcs_160 = cpu_to_le16((0xfffa)),
-			.tx_mcs_160 = cpu_to_le16((0xfffa)),
 			}
 	},
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0))
@@ -2717,6 +2714,9 @@ _wl_cfg80211_check_axi_error(struct bcm_cfg80211 *cfg)
 	hdr->len = new_dst - hdr->data;
 
 	dhd->dongle_trap_occured = TRUE;
+#ifdef WL_CFGVENDOR_SEND_HANG_EVENT
+	copy_hang_info_trap(dhd);
+#endif /* WL_CFGVENDOR_SEND_HANG_EVENT */
 	memset(dhd->axi_err_dump, 0, sizeof(dhd_axi_error_dump_t));
 
 	dhd->hang_reason = HANG_REASON_DONGLE_TRAP;
@@ -2880,6 +2880,9 @@ fail:
 		/* For non-supported interfaces, just return error and
 		 * skip below recovery steps.
 		 */
+#ifdef WL_CFGVENDOR_SEND_HANG_EVENT
+		wl_copy_hang_info_if_falure(primary_ndev, HANG_REASON_IFACE_DEL_FAILURE, err);
+#endif /* WL_CFGVENDOR_SEND_HANG_EVENT */
 		SUPP_LOG(("IF_ADD fail. err:%d\n", err));
 		wl_flush_fw_log_buffer(primary_ndev, FW_LOGSET_MASK_ALL);
 #if defined(BCMDONGLEHOST)
@@ -3114,6 +3117,10 @@ exit:
 		 * if driver state is not READY
 		 */
 		if (wl_get_drv_status(cfg, READY, bcmcfg_to_prmry_ndev(cfg))) {
+#ifdef WL_CFGVENDOR_SEND_HANG_EVENT
+			wl_copy_hang_info_if_falure(primary_ndev,
+				HANG_REASON_IFACE_DEL_FAILURE, ret);
+#endif /* WL_CFGVENDOR_SEND_HANG_EVENT */
 			SUPP_LOG(("IF_DEL fail. err:%d\n", ret));
 			wl_flush_fw_log_buffer(primary_ndev, FW_LOGSET_MASK_ALL);
 #if defined(BCMDONGLEHOST)
@@ -6972,6 +6979,10 @@ wl_cfg80211_connect(struct wiphy *wiphy, struct net_device *dev,
 fail:
 	if (unlikely(err)) {
 		WL_ERR(("connect error (%d)\n", err));
+		if (err == BCME_NOTUP) {
+			WL_ERR(("FW not up, change to linux error code\n"));
+			err = -EAGAIN;
+		}
 		wl_clr_drv_status(cfg, CONNECTING, dev);
 		CLR_TS(cfg, conn_start);
 		/* Flush fw logs */
@@ -7150,7 +7161,7 @@ wl_cfg80211_disconnect(struct wiphy *wiphy, struct net_device *dev,
 			wdev->connected ||
 #else
 			wdev->current_bss ||
-#endif /* LINUX_VER >= 5.19 */
+#endif /* LINUX_VER >= 5.19 || CFG80211_BKPORT_MLO */
 			WDEV_CLIENT(wdev, ssid_len))
 		{
 			WL_INFORM_MEM(("report disconnect event\n"));
@@ -7259,9 +7270,9 @@ static s32 wl_cfg80211_get_tx_power(struct wiphy *wiphy, s32 *dbm)
 
 static s32
 wl_cfg80211_config_default_key(struct wiphy *wiphy, struct net_device *dev,
-#if defined(CFG80211_BKPORT_MLO)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0) || defined(CFG80211_BKPORT_MLO)
 	int link_id,
-#endif /* CFG80211_BKPORT_MLO */
+#endif /* LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0) || defined(CFG80211_BKPORT_MLO) */
 	u8 key_idx, bool unicast, bool multicast)
 {
 	struct bcm_cfg80211 *cfg = wiphy_priv(wiphy);
@@ -7486,9 +7497,9 @@ wl_cfg80211_block_arp(struct net_device *dev, int enable)
 
 static s32
 wl_cfg80211_add_key(struct wiphy *wiphy, struct net_device *dev,
-#if defined(CFG80211_BKPORT_MLO)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0) || defined(CFG80211_BKPORT_MLO)
 	int link_id,
-#endif /* CFG80211_BKPORT_MLO */
+#endif /* LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0) || defined(CFG80211_BKPORT_MLO) */
 	u8 key_idx, bool pairwise, const u8 *mac_addr,
 	struct key_params *params)
 {
@@ -7715,9 +7726,9 @@ exit:
 
 static s32
 wl_cfg80211_del_key(struct wiphy *wiphy, struct net_device *dev,
-#if defined(CFG80211_BKPORT_MLO)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0) || defined(CFG80211_BKPORT_MLO)
 	int link_id,
-#endif /* CFG80211_BKPORT_MLO */
+#endif /* LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0) || defined(CFG80211_BKPORT_MLO) */
 	u8 key_idx, bool pairwise, const u8 *mac_addr)
 {
 	struct wl_wsec_key key = {0};
@@ -7783,9 +7794,9 @@ wl_cfg80211_del_key(struct wiphy *wiphy, struct net_device *dev,
 /* NOTE : this function cannot work as is and is never called */
 static s32
 wl_cfg80211_get_key(struct wiphy *wiphy, struct net_device *dev,
-#if defined(CFG80211_BKPORT_MLO)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0) || defined(CFG80211_BKPORT_MLO)
 	int link_id,
-#endif /* CFG80211_BKPORT_MLO */
+#endif /* LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0) || defined(CFG80211_BKPORT_MLO) */
 	u8 key_idx, bool pairwise, const u8 *mac_addr, void *cookie,
 	void (*callback) (void *cookie, struct key_params * params))
 {
@@ -7858,12 +7869,12 @@ wl_cfg80211_get_key(struct wiphy *wiphy, struct net_device *dev,
 	return err;
 }
 
-static s32
+static int
 wl_cfg80211_config_default_mgmt_key(struct wiphy *wiphy,
 	struct net_device *dev,
-#if defined(CFG80211_BKPORT_MLO)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0) || defined(CFG80211_BKPORT_MLO)
 	int link_id,
-#endif /* CFG80211_BKPORT_MLO */
+#endif /* LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0) || defined(CFG80211_BKPORT_MLO) */
 	u8 key_idx)
 {
 #ifdef MFP
@@ -11252,7 +11263,7 @@ wl_cfg80211_get_channel(struct wiphy *wiphy, struct wireless_dev *wdev,
 	int ret = 0;
 
 	RETURN_EIO_IF_NOT_UP(cfg);
-	if (NULL == wdev->netdev) {
+	if (wdev->netdev == NULL) {
 		/* the P2P interface may temporary use wdev without ndev */
 		return -EINVAL;
 	}
@@ -11554,6 +11565,34 @@ exit:
 	return;
 }
 
+#ifdef WL_AUTO_COUNTRY
+static int
+wl_config_autocountry(struct bcm_cfg80211 *cfg,
+		struct net_device *ndev, char *country_code)
+{
+	bool val = FALSE;
+	s32 err;
+
+	if (!country_code) {
+		return -EINVAL;
+	}
+
+	if ((country_code[0] == '0') && (country_code[1] == '0')) {
+		/* Enable auto country for world domain (00) */
+		val = TRUE;
+	}
+
+	WL_INFORM_MEM(("SYNA: autocountry %d\n", val));
+	err = wldev_iovar_setint(ndev, "autocountry", val);
+	if (err) {
+		WL_ERR(("Failed to config auto country (%d) ret:%d\n", val, err));
+		return err;
+	}
+
+	return err;
+}
+#endif /* WL_AUTO_COUNTRY */
+
 s32
 wl_cfg80211_set_country_code(struct net_device *net, char *country_code,
 	bool notify, bool user_enforced, int revinfo)
@@ -11563,6 +11602,13 @@ wl_cfg80211_set_country_code(struct net_device *net, char *country_code,
 	struct wiphy *wiphy = wdev->wiphy;
 	struct bcm_cfg80211 *cfg = wiphy_priv(wiphy);
 	BCM_REFERENCE(cfg);
+
+#ifdef WL_AUTO_COUNTRY
+	ret = wl_config_autocountry(cfg, net, country_code);
+	if (ret) {
+		return ret;
+	}
+#endif /* WL_AUTO_COUNTRY */
 
 	if (revinfo < 0) {
 		WL_ERR(("country revinfo wrong : %d\n", revinfo));
@@ -15802,7 +15848,7 @@ wl_cfg80211_ccode_evt_handler(struct bcm_cfg80211 *cfg, bcm_struct_cfgdev *cfgde
 	struct wiphy *wiphy = bcmcfg_to_wiphy(cfg);
 	char country_str[WLC_CNTRY_BUF_SZ] = { 0 };
 
-	if (strlcpy(country_str, data, WL_CCODE_LEN) >= WLC_CNTRY_BUF_SZ) {
+	if (strlcpy(country_str, data, WL_CCODE_LEN+1) >= WLC_CNTRY_BUF_SZ) {
 		return -EINVAL;
 	}
 
@@ -19150,7 +19196,16 @@ int wl_cfg80211_hang(struct net_device *dev, u16 reason)
 #endif /* BCMDONGLEHOST */
 	{
 		if (dhd->up == TRUE) {
+#ifdef WL_CFGVENDOR_SEND_HANG_EVENT
+#ifdef CUSOMER_HW4
+			wl_cfgvendor_send_hang_event(dev, reason,
+					dhd->hang_info, dhd->hang_info_cnt);
+#else
+			wl_cfgvendor_simple_hang_event(dev, reason);
+#endif
+#else
 			CFG80211_DISCONNECTED(dev, reason, NULL, 0, false, GFP_KERNEL);
+#endif /* WL_CFGVENDOR_SEND_HANG_EVENT */
 		}
 	}
 	if (cfg != NULL) {
@@ -20478,12 +20533,12 @@ void wl_cfg80211_enable_trace(bool set, u32 level)
 		wl_dbg_level |= (WL_DBG_LEVEL & level);
 }
 
-uint32 wl_cfg80211_get_print_level()
+uint32 wl_cfg80211_get_print_level(void)
 {
 	return wl_dbg_level;
 }
 
-uint32 wl_cfg80211_get_log_level()
+uint32 wl_cfg80211_get_log_level(void)
 {
 	return wl_log_level;
 }
@@ -23031,7 +23086,7 @@ wl_cfg80211_sup_event_handler(struct bcm_cfg80211 *cfg, bcm_struct_cfgdev *cfgde
 			WL_DBG(("Authorizing Port with BSSID from DHD profile " MACDBG" \n",
 				MAC2STRDBG(curbssid)));
 		}
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 2, 0)) || defined(ANDROID_GKI_UPDATE)
 		cfg80211_port_authorized(ndev, (const u8 *)curbssid, NULL, 0, GFP_KERNEL);
 #else
 		cfg80211_port_authorized(ndev, (const u8 *)curbssid, GFP_KERNEL);
@@ -24175,6 +24230,10 @@ wl_cfg80211_handle_hang_event(struct net_device *ndev, uint16 hang_reason, uint3
 
 	/* check if pre-registered mac matches the mac from dongle via WLC_E_LINK */
 	if (wl_get_drv_status(cfg, READY, ndev)) {
+#ifdef WL_CFGVENDOR_SEND_HANG_EVENT
+		wl_copy_hang_info_if_falure(ndev,
+			hang_reason, BCME_NOTFOUND);
+#endif /* WL_CFGVENDOR_SEND_HANG_EVENT */
 		SUPP_LOG(("Err. hang reason:%d, dump_type:%d\n", hang_reason, memdump_type));
 		wl_flush_fw_log_buffer(ndev, FW_LOGSET_MASK_ALL);
 		/* IF dongle is down due to previous hang or other conditions,
@@ -24730,6 +24789,43 @@ wl_is_pmkid_available(struct net_device *dev, const u8 *bssid)
 	return FALSE;
 }
 
+static void
+wl_inform_sae_target_bss(struct bcm_cfg80211 *cfg,
+	bcm_struct_cfgdev *cfgdev, const wl_event_msg_t *e, void *data)
+{
+	u8 bsscfgidx = e->bsscfgidx;
+	struct net_device *ndev = cfgdev_to_wlc_ndev(cfgdev, cfg);
+	wl_ext_auth_evt_t *evt_data = (wl_ext_auth_evt_t *)data;
+	struct wiphy *wiphy = bcmcfg_to_wiphy(cfg);
+	struct cfg80211_bss *bss;
+	wl_bss_info_t *bi = NULL;
+	char *buf;
+	int err;
+	buf = (char *)MALLOCZ(cfg->osh, WLC_IOCTL_MAXLEN);
+	if (buf == NULL) {
+		WL_ERR(("failed to allocate memory\n"));
+		goto out;
+	}
+	err = wldev_iovar_getbuf_bsscfg(ndev, "target_bss_info",
+		NULL, 0, buf, WLC_IOCTL_MAXLEN, bsscfgidx, &cfg->ioctl_buf_sync);
+	if (err != BCME_OK) {
+		WL_ERR(("Could not get target_bss_info %d\n", err));
+		goto out;
+	}
+	bi = (wl_bss_info_t *)(buf);
+	bss = CFG80211_GET_BSS(wiphy, NULL, (u8 *)evt_data->bssid.octet,
+		evt_data->ssid.SSID, MIN(evt_data->ssid.SSID_len, DOT11_MAX_SSID_LEN));
+	if (!bss) {
+		err = wl_inform_single_bss(cfg, bi, false);
+		if (unlikely(err)) {
+			WL_ERR(("Could not add the AP info into cache\n"));
+			goto out;
+		}
+	}
+out:
+	MFREE(cfg->osh, buf, WLC_IOCTL_MAXLEN);
+}
+
 static s32
 wl_notify_start_auth(struct bcm_cfg80211 *cfg,
 	bcm_struct_cfgdev *cfgdev, const wl_event_msg_t *e, void *data)
@@ -24762,6 +24858,7 @@ wl_notify_start_auth(struct bcm_cfg80211 *cfg,
 	WL_INFORM_MEM(("call cfg80211_external_auth_request, BSSID:"MACDBG"\n",
 		MAC2STRDBG(&evt_data->bssid)));
 
+	wl_inform_sae_target_bss(cfg, cfgdev, e, data);
 	/* Wait for conn_owner_nlportid been assigned in nl80211_connect */
 	for (retry = 3; retry > 0; retry--) {
 		if (wdev->conn_owner_nlportid) {

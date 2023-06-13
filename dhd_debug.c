@@ -1175,6 +1175,9 @@ dhd_dbg_msgtrace_log_parser(dhd_pub_t *dhdp, void *event_data,
 				"datalen:%u cur_datalen:%u msgtrace_hdr_present:%d\n",
 				__FUNCTION__, logset, block, block_hdr_len,
 				datalen_bak, datalen, msgtrace_hdr_present));
+			dhd_prhex("[event_data]", (char*)event_data, datalen_bak,
+				DHD_ERROR_VAL);
+			break;
 		}
 
 		/* skip zero padding at end of frame */
@@ -1211,10 +1214,16 @@ dhd_dbg_msgtrace_log_parser(dhd_pub_t *dhdp, void *event_data,
 		/* skip 4 bytes time stamp packet */
 		if (prcd_log_hdr.tag == EVENT_LOG_TAG_TS ||
 			prcd_log_hdr.tag == EVENT_LOG_TAG_ENHANCED_TS) {
-			datalen -= (log_pyld_len + log_hdr_len);
+			if (datalen >= (log_pyld_len + log_hdr_len)) {
+				datalen -= (log_pyld_len + log_hdr_len);
+			} else {
+				DHD_ERROR(("%s: invalid length : %d < %d + %d\n",
+					__FUNCTION__, datalen, log_pyld_len, log_hdr_len));
+				datalen = 0;
+			}
 			continue;
 		}
-		if (!(log_item = MALLOC(dhdp->osh, sizeof(*log_item)))) {
+		if (!(log_item = VMALLOC(dhdp->osh, sizeof(*log_item)))) {
 			DHD_ERROR(("%s allocating log list item failed\n",
 				__FUNCTION__));
 			break;
@@ -1231,7 +1240,13 @@ dhd_dbg_msgtrace_log_parser(dhd_pub_t *dhdp, void *event_data,
 		log_item->prcd_log_hdr.binary_payload = prcd_log_hdr.binary_payload;
 
 		dll_insert(&log_item->list, &list_head);
-		datalen -= (log_pyld_len + log_hdr_len);
+		if (datalen >= (log_pyld_len + log_hdr_len)) {
+			datalen -= (log_pyld_len + log_hdr_len);
+		} else {
+			DHD_ERROR(("%s: invalid length : %d < %d + %d\n",
+				__FUNCTION__, datalen, log_pyld_len, log_hdr_len));
+			datalen = 0;
+		}
 	}
 
 	while (!dll_empty(&list_head)) {
@@ -1299,7 +1314,7 @@ dhd_dbg_msgtrace_log_parser(dhd_pub_t *dhdp, void *event_data,
 				logset, block, (uint32 *)data);
 		}
 		dll_delete(cur);
-		MFREE(dhdp->osh, log_item, sizeof(*log_item));
+		VMFREE(dhdp->osh, log_item, sizeof(*log_item));
 
 	}
 	BCM_REFERENCE(log_hdr);
@@ -1312,7 +1327,7 @@ exit:
 		GCC_DIAGNOSTIC_POP();
 
 		dll_delete(cur);
-		MFREE(dhdp->osh, log_item, sizeof(*log_item));
+		VMFREE(dhdp->osh, log_item, sizeof(*log_item));
 	}
 
 	VMFREE(dhdp->osh, logbuf, ring_data_len);
@@ -1727,6 +1742,8 @@ __dhd_dbg_free_tx_pkts(dhd_pub_t *dhdp, dhd_dbg_tx_info_t *tx_pkts,
 	while ((count < pkt_count) && tx_pkts) {
 		if (tx_pkts->info.pkt) {
 			PKTFREE(dhdp->osh, tx_pkts->info.pkt, TRUE);
+			/* Set NULL pointer after freeing for preventing dangling pointer problem */
+			tx_pkts->info.pkt = NULL;
 		}
 		tx_pkts++;
 		count++;
@@ -1745,6 +1762,8 @@ __dhd_dbg_free_rx_pkts(dhd_pub_t *dhdp, dhd_dbg_rx_info_t *rx_pkts,
 	while ((count < pkt_count) && rx_pkts) {
 		if (rx_pkts->info.pkt) {
 			PKTFREE(dhdp->osh, rx_pkts->info.pkt, TRUE);
+			/* Set NULL pointer after freeing for preventing dangling pointer problem */
+			rx_pkts->info.pkt = NULL;
 		}
 		rx_pkts++;
 		count++;
@@ -1928,6 +1947,13 @@ dhd_dbg_start_pkt_monitor(dhd_pub_t *dhdp)
 	dhd_dbg_pkt_mon_state_t tx_status_state;
 	dhd_dbg_pkt_mon_state_t rx_pkt_state;
 	unsigned long flags;
+#ifdef DBG_PKT_MON_ROAM
+	/* assoc mgmt logging for assoc/roam is allowed by default */
+	uint32 enable = (1u << WL_AML_ROAM_ENABLE | 1u << WL_AML_ASSOC_ENABLE);
+#else
+	/* assoc mgmt logging for assoc is allowed by default */
+	uint32 enable = (1u << WL_AML_ASSOC_ENABLE);
+#endif
 
 	if (!dhdp || !dhdp->dbg) {
 		DHD_PKT_MON(("%s(): dhdp=%p, dhdp->dbg=%p\n", __FUNCTION__,
@@ -1935,7 +1961,7 @@ dhd_dbg_start_pkt_monitor(dhd_pub_t *dhdp)
 		return -EINVAL;
 	}
 
-	if (do_iovar_aml_enable(dhdp, 1) == BCME_OK) {
+	if (do_iovar_aml_enable(dhdp, enable) == BCME_OK) {
 		dhdp->aml_enable = TRUE;
 	}
 
@@ -1998,6 +2024,9 @@ dhd_dbg_monitor_tx_pkts(dhd_pub_t *dhdp, void *pkt, uint32 pktid, frame_type typ
 	uint32 pkt_hash, driver_ts;
 	uint16 pkt_pos;
 	unsigned long flags;
+#if !defined(PCIE_FULL_DONGLE)
+	void *clone_pkt = NULL;
+#endif
 
 	if (!dhdp || !dhdp->dbg) {
 		DHD_PKT_MON(("%s(): dhdp=%p, dhdp->dbg=%p\n", __FUNCTION__,
@@ -2023,12 +2052,20 @@ dhd_dbg_monitor_tx_pkts(dhd_pub_t *dhdp, void *pkt, uint32 pktid, frame_type typ
 				} else {
 					tx_pkts[pkt_pos].fate = TX_PKT_FATE_SENT;
 				}
+				tx_pkts[pkt_pos].info.pkt_len = PKTLEN(dhdp->osh, pkt);
 			} else {
+#if !defined(PCIE_FULL_DONGLE)
+				clone_pkt = PKTDUP(dhdp->osh, pkt);
+				skb_pull((struct sk_buff*)clone_pkt, SDIO_HLEN);
+				tx_pkts[pkt_pos].info.pkt = clone_pkt;
+				tx_pkts[pkt_pos].info.pkt_len = PKTLEN(dhdp->osh, clone_pkt) - SDIO_HLEN;
+#else
 				tx_pkts[pkt_pos].info.pkt = PKTDUP(dhdp->osh, pkt);
+				tx_pkts[pkt_pos].info.pkt_len = PKTLEN(dhdp->osh, pkt);
+#endif
 				tx_pkts[pkt_pos].fate = TX_PKT_FATE_DRV_QUEUED;
 			}
 
-			tx_pkts[pkt_pos].info.pkt_len = PKTLEN(dhdp->osh, pkt);
 			tx_pkts[pkt_pos].info.pkt_hash = pkt_hash;
 			tx_pkts[pkt_pos].info.driver_ts = driver_ts;
 			tx_pkts[pkt_pos].info.firmware_ts = 0U;
