@@ -7942,9 +7942,16 @@ bool
 dhd_bus_dpc(struct dhd_bus *bus)
 {
 	bool resched;
+#ifdef DHD_WAKE_STATUS
+	dhd_pub_t  *dhdp = bus->dhd;
+#endif
 
 	/* Call the DPC directly. */
 	DHD_TRACE(("Calling dhdsdio_dpc() from %s\n", __FUNCTION__));
+#ifdef DHD_WAKE_STATUS
+	if (dhdp && dhdp->in_suspend)
+		bcmsdh_set_get_wake(bus->sdh, 1);
+#endif
 	resched = dhdsdio_dpc(bus);
 
 	return resched;
