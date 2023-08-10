@@ -11630,10 +11630,11 @@ wl_cfg80211_set_country_code(struct net_device *net, char *country_code,
 	wl_cfg80211_cleanup_connection(net, user_enforced);
 
 	/* Store before applying - so that if event comes earlier that is handled properly */
-	if (strlcpy(cfg->country, country_code, WL_CCODE_LEN) >= WLC_CNTRY_BUF_SZ) {
+	if (strlcpy(cfg->country, country_code, WL_CCODE_LEN+1) >= WLC_CNTRY_BUF_SZ) {
 		WL_ERR(("country code copy failed :%d\n", ret));
 		goto exit;
 	}
+	WL_INFORM_MEM(("SYNA: cfg->country: %c%c\n", cfg->country[0], cfg->country[1]));
 
 	ret = wldev_set_country(net, country_code,
 		notify, revinfo);
@@ -15860,8 +15861,7 @@ wl_cfg80211_ccode_evt_handler(struct bcm_cfg80211 *cfg, bcm_struct_cfgdev *cfgde
 
 	WL_INFORM_MEM(("Updating new country %s\n", country_str));
 
-	/* Indicate to upper layer for regdom change */
-	err = wl_update_wiphybands(cfg, true);
+	err = wl_update_wiphybands(cfg, false);
 	if (err != BCME_OK) {
 		WL_ERR(("%s: update wiphy bands failed\n", __FUNCTION__));
 		return err;
@@ -15869,6 +15869,7 @@ wl_cfg80211_ccode_evt_handler(struct bcm_cfg80211 *cfg, bcm_struct_cfgdev *cfgde
 
 	wl_map_brcm_specifc_country_code(country_str);
 
+	/* Indicate to upper layer for regdom change */
 	if (!IS_REGDOM_SELF_MANAGED(wiphy)) {
 		err = regulatory_hint(wiphy, country_str);
 		if (err) {
@@ -15876,6 +15877,8 @@ wl_cfg80211_ccode_evt_handler(struct bcm_cfg80211 *cfg, bcm_struct_cfgdev *cfgde
 			return err;
 		}
 		WL_DBG_MEM(("regulatory hint notified for ccode change\n"));
+	} else {
+		wl_notify_regd(wiphy, country_str);
 	}
 
 	return err;
