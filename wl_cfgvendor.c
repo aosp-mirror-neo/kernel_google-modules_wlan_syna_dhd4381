@@ -7508,8 +7508,13 @@ wl_cfgvendor_get_radio_stats(struct bcm_cfg80211 *cfg, struct net_device *ndev,
 
 	chan_stats_size = sizeof(wifi_channel_stat) * num_channels;
 	/* Radio stat field */
+#ifdef MUTIPLEPHYCORE
 	radio_stats_size = WL_RADIOSTAT_SLICE_INDEX_MAX*(offsetof(wifi_radio_stat, channels)) +
 			chan_stats_size;
+#else
+	radio_stats_size = (offsetof(wifi_radio_stat, channels)) +
+			chan_stats_size;
+#endif /*MUTIPLEPHYCORE*/
 	radio_stat_ptr = (char*)MALLOCZ(cfg->osh, radio_stats_size);
 	if (radio_stat_ptr == NULL) {
 		WL_ERR(("radio_stat_ptr alloc failed\n"));
@@ -7554,7 +7559,7 @@ wl_cfgvendor_get_radio_stats(struct bcm_cfg80211 *cfg, struct net_device *ndev,
 			}
 			radio_h_v2[i].tx_time = radio_v2->tx_time;
 			radio_h_v2[i].num_tx_levels = 0;
-			radio_h_v2[i].tx_time_per_levels = NULL;
+			radio_h_v2[i].tx_time_per_levels = 0;
 #ifdef LINKSTAT_EXT_SUPPORT
 			radio_h_v2[i].rx_time = radio_v2->myrx_time;
 #else
@@ -7572,11 +7577,14 @@ wl_cfgvendor_get_radio_stats(struct bcm_cfg80211 *cfg, struct net_device *ndev,
 			radio_h_v2[i].on_time_pno_scan =
 				(uint32)(radio_v2->on_time_pno_scan / 1000);
 			radio_h_v2[i].on_time_hs20 = radio_v2->on_time_hs20;
+#ifdef MUTIPLEPHYCORE
 			if (i == WL_RADIOSTAT_SLICE_INDEX_MAIN) {
 				radio_h_v2[i].num_channels = 0;
 			} else if (i == WL_RADIOSTAT_SLICE_INDEX_AUX) {
 				radio_h_v2[i].num_channels = 0;
-			} else {
+			} else
+#endif /*MUTIPLEPHYCORE*/
+			{
 				radio_h_v2[i].num_channels = num_channels;
 			}
 
