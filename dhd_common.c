@@ -139,6 +139,10 @@
 #endif
 #endif /* DHD_LOG_DUMP */
 
+#ifdef CSI_SUPPORT
+#include <dhd_csi.h>
+#endif /* CSI_SUPPORT */
+
 #ifdef DHD_LOG_PRINT_RATE_LIMIT
 int log_print_threshold = 0;
 #endif /* DHD_LOG_PRINT_RATE_LIMIT */
@@ -472,6 +476,12 @@ enum {
 #ifdef BCMPCIE
 	IOV_DUMP_FLOWRINGS,
 #endif
+#ifdef SYNA_SAR_CUSTOMER_PARAMETER
+	IOV_SAR_MODE,
+#endif /* SYNA_SAR_CUSTOMER_PARAMETER */
+#ifdef CSI_SUPPORT
+	IOV_CSI_CONFIG,
+#endif /* CSI_SUPPORT */
 	IOV_LAST
 };
 
@@ -637,6 +647,12 @@ const bcm_iovar_t dhd_iovars[] = {
 #ifdef BCMPCIE
 	{"dump_flowrings", IOV_DUMP_FLOWRINGS, 0, 0, IOVT_BUFFER, DHD_IOCTL_MAXLEN_32K},
 #endif
+#ifdef SYNA_SAR_CUSTOMER_PARAMETER
+	{"sarmode", IOV_SAR_MODE, (0), 0, IOVT_UINT32, 0},
+#endif /* SYNA_SAR_CUSTOMER_PARAMETER */
+#ifdef CSI_SUPPORT
+	{"csi_config", IOV_CSI_CONFIG, (0), 0, IOVT_BUFFER, sizeof(uint32)},
+#endif /* CSI_SUPPORT */
 	/* --- add new iovars *ABOVE* this line --- */
 	{NULL, 0, 0, 0, 0, 0 }
 };
@@ -2449,6 +2465,8 @@ typedef struct _dhd_sar_parameters {
 	dhd_sar_parameter  fcc;
 	dhd_sar_parameter  eu;
 	dhd_sar_parameter  latam;
+	dhd_sar_parameter  canada;
+	dhd_sar_parameter  japan;
 } dhd_sar_parameters;
 
 static dhd_sar_parameters  gSAR_params;
@@ -2499,7 +2517,7 @@ static sarctrl_set *dhd_sar_ctrlset_get(
 	return sarctrl;
 }
 
-int dhd_sar_init_parameter(eCountry_flag_type type, int advance_mode,
+int dhd_sar_init_parameter(dhd_pub_t *dhd, eCountry_flag_type type, int advance_mode,
 	char *list_str)
 {
 	char          temp_str[16];
@@ -2524,6 +2542,12 @@ int dhd_sar_init_parameter(eCountry_flag_type type, int advance_mode,
 			break;
 		case SYNA_COUNTRY_TYPE_LATAM:
 			sarctrl = dhd_sar_ctrlset_get(&gSAR_params.latam, advance_mode);
+			break;
+		case SYNA_COUNTRY_TYPE_CANADA:
+			sarctrl = dhd_sar_ctrlset_get(&gSAR_params.canada, advance_mode);
+			break;
+		case SYNA_COUNTRY_TYPE_JAPAN:
+			sarctrl = dhd_sar_ctrlset_get(&gSAR_params.japan, advance_mode);
 			break;
 		case SYNA_COUNTRY_TYPE_DEFAULT:
 			sarctrl = dhd_sar_ctrlset_get(&gSAR_params.other, advance_mode);
@@ -2569,13 +2593,21 @@ int dhd_sar_init_parameter(eCountry_flag_type type, int advance_mode,
 	}
 
 #ifdef VSDB
-	sarctrl->ver = SAR_PARAM_V1_VSDB;
+	if (FW_SUPPORTED(dhd, 6g)) {
+		sarctrl->ver = SAR_PARAM_6G_V3_VSDB;
+	} else {
+		sarctrl->ver = SAR_PARAM_V1_VSDB;
+	}
 	if (CONST_SARCTRL_SINGLE_SET_QTY != idx) {
 		DHD_ERROR(("%s: *Waring, idx=%d mismatch VSDB expect=%d\n",
 		           __FUNCTION__, idx, (int)CONST_SARCTRL_SINGLE_SET_QTY));
 	}
 #else /* VSDB */
-	sarctrl->ver = SAR_PARAM_V2_RSDB;
+	if (FW_SUPPORTED(dhd, 6g)) {
+		sarctrl->ver = SAR_PARAM_6G_V4_RSDB;
+	} else {
+		sarctrl->ver = SAR_PARAM_V2_RSDB;
+	}
 	if (CONST_SARCTRL_SET_QTY != idx) {
 		DHD_ERROR(("%s: *Waring, idx=%d mismatch RSDB expect=%d\n",
 		           __FUNCTION__, idx, (int)CONST_SARCTRL_SET_QTY));
@@ -2630,6 +2662,12 @@ int dhd_sar_set_parameter(dhd_pub_t *dhd_pub, int advance_mode)
 			break;
 		case SYNA_COUNTRY_TYPE_LATAM:
 			sarctrl = dhd_sar_ctrlset_get(&gSAR_params.latam, advance_mode);
+			break;
+		case SYNA_COUNTRY_TYPE_CANADA:
+			sarctrl = dhd_sar_ctrlset_get(&gSAR_params.canada, advance_mode);
+			break;
+		case SYNA_COUNTRY_TYPE_JAPAN:
+			sarctrl = dhd_sar_ctrlset_get(&gSAR_params.japan, advance_mode);
 			break;
 		default:
 			sarctrl = dhd_sar_ctrlset_get(&gSAR_params.other, advance_mode);
@@ -2729,12 +2767,23 @@ int dhd_sar_set(dhd_pub_t *dhd_pub, int sar_val)
 
 	if (sar_tx_power_val) {
 		err = dhd_sar_set_parameter(dhd_pub, sar_tx_power_val);
-		if (unlikely(err)) {
+		if (!err) {
+			/* If dhd and FW all support this feature, it will return 0
+			 * DHD already set sar parameter to FW.
+			 * so only need to set sar_enable 1 to enable SAR
+			 */
+			sar_tx_power_val = 1;
+		} else if (err == BCME_UNSUPPORTED) {
+			/* If dhd or FW not support/set these parameters
+			 * use traditional way
+			 */
+			DHD_TRACE(("DHD/FW not support sar_param,"
+					"try to use SAR parameters in nvram"));
+		} else {
 			DHD_ERROR(("%s: Failed to set sar_params - error (%d)\n",
 			           __FUNCTION__, err));
 			goto exit;
 		}
-		sar_tx_power_val = 1; /* as we set sar_params for sar_enable 1 */
 	}
 
 	DHD_TRACE(("%s: sar_mode %d airplane_mode %d\n",
@@ -4004,6 +4053,25 @@ dhd_doiovar(dhd_pub_t *dhd_pub, const bcm_iovar_t *vi, uint32 actionid, const ch
 			bcmerror = BCME_OK;
 		break;
 #endif /* BCMPCIE */
+#ifdef SYNA_SAR_CUSTOMER_PARAMETER
+	case IOV_GVAL(IOV_SAR_MODE):
+		int_val = dhd_pub->dhd_sar_mode;
+		(void)memcpy_s(arg, val_size, &int_val, sizeof(int_val));
+		break;
+	case IOV_SVAL(IOV_SAR_MODE):
+		dhd_sar_set(dhd_pub, int_val);
+		break;
+#endif /* SYNA_SAR_CUSTOMER_PARAMETER */
+
+#ifdef CSI_SUPPORT
+	case IOV_GVAL(IOV_CSI_CONFIG):
+		bcmerror = dhd_csi_config(dhd_pub, arg, val_size, FALSE);
+		break;
+	case IOV_SVAL(IOV_CSI_CONFIG):
+		bcmerror = dhd_csi_config(dhd_pub, arg, val_size, TRUE);
+		break;
+#endif /* CSI_SUPPORT */
+
 	default:
 		bcmerror = BCME_UNSUPPORTED;
 		break;
@@ -5272,6 +5340,11 @@ wl_show_host_event(dhd_pub_t *dhd_pub, wl_event_msg_t *event, void *event_data,
 		DHD_EVENT(("MACEVENT: %s: Country code changed to %s\n", event_name,
 			(char*)event_data));
 		break;
+#if defined(CSI_SUPPORT)
+	case WLC_E_CSI:
+		/* defferred the process due to extra IOVAR may execute */
+		break;
+#endif /* CSI_SUPPORT */
 	case WLC_E_SCAN:
 		{
 			const char *scan_state;

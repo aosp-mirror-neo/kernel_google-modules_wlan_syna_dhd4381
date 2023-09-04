@@ -539,6 +539,7 @@ int dhd_net_bus_put(struct net_device *dev);
 #if defined(WLADPS)
 #define ADPS_ENABLE	1
 #define ADPS_DISABLE	0
+#define ADPS_MODE_PM2_ONLY	3
 
 int dhd_enable_adps(dhd_pub_t *dhd, uint8 on);
 #endif

@@ -120,8 +120,6 @@ do { \
 						- (uint32)(timestamp2/1000)))
 #define TIME_DIFF_MS(timestamp1, timestamp2) (abs((uint32)(timestamp1)  \
 						- (uint32)(timestamp2)))
-#define TIMESPEC64_TO_US(ts)  (((ts).tv_sec * USEC_PER_SEC) + \
-						(ts).tv_nsec / NSEC_PER_USEC)
 
 #define ENTRY_OVERHEAD strlen("bssid=\nssid=\nfreq=\nlevel=\nage=\ndist=\ndistSd=\n====")
 #define TIME_MIN_DIFF 5
@@ -1021,6 +1019,15 @@ _dhd_pno_cfg(dhd_pub_t *dhd, uint16 *channel_list, int nchan)
 	int err = BCME_OK;
 	int i = 0;
 	wl_pfn_cfg_t pfncfg_param;
+	bool use_chanspec = FALSE;
+
+#if defined(WL_6G_BAND) || defined(CFG80211_6G_SUPPORT)
+	/* When enable 6G, force to use chanspec list */
+	if (FW_SUPPORTED((dhd), 6g)) {
+		use_chanspec = TRUE;
+	}
+#endif /* WL_6G_BAND || CFG80211_6G_SUPPORT */
+
 	NULL_CHECK(dhd, "dhd is NULL", err);
 	if (nchan) {
 		if (nchan > WL_NUMCHANNELS) {
@@ -1031,7 +1038,7 @@ _dhd_pno_cfg(dhd_pub_t *dhd, uint16 *channel_list, int nchan)
 		pfncfg_param.channel_num = htod32(0);
 
 		for (i = 0; i < nchan; i++) {
-			if (dhd->wlc_ver_major >= DHD_PNO_CHSPEC_SUPPORT_VER) {
+			if ((dhd->wlc_ver_major >= DHD_PNO_CHSPEC_SUPPORT_VER) || use_chanspec) {
 				pfncfg_param.channel_list[i] = wf_chspec_ctlchspec(channel_list[i]);
 			} else {
 				pfncfg_param.channel_list[i] = channel_list[i];

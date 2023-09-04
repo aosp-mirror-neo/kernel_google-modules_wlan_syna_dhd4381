@@ -10276,6 +10276,19 @@ wl_cfgvendor_tx_power_scenario(struct wiphy *wiphy,
 		}
 	}
 	WL_DBG_MEM(("SAR: sar_mode %d airplane_mode %d\n", sar_tx_power_val, airplane_mode));
+#ifdef SYNA_SAR_CUSTOMER_PARAMETER
+	if (sar_tx_power_val) {
+		struct bcm_cfg80211 *cfg = wiphy_priv(wiphy);
+		dhd_pub_t *dhd = (dhd_pub_t *)(cfg->pub);
+		err = dhd_sar_set_parameter(dhd, sar_tx_power_val);
+		if (unlikely(err)) {
+			WL_ERR(("SAR: Failed to set sar_params - error (%d)\n", err));
+			goto exit;
+		}
+		/* as already set sar_params for sar_enable 1 */
+		sar_tx_power_val = 1;
+	}
+#endif /* SYNA_SAR_CUSTOMER_PARAMETER */
 	err = wldev_iovar_setint(wdev_to_ndev(wdev), "fccpwrlimit2g", airplane_mode);
 	if (unlikely(err)) {
 		WL_ERR(("SAR: Failed to set airplane_mode - error (%d)\n", err));
@@ -11895,7 +11908,7 @@ wl_cfgvendor_get_radio_combo_matrix(struct wiphy *wiphy,
 	wifi_radio_combination_matrix *rc = NULL;
 
 	if (sizeof(buf) < MAX_RADIO_MATRIX_SIZE) {
-		WL_ERR(("Buff too short: %ld, exp max_radio matrix size: %ld\n",
+		WL_ERR(("Buff too short: %zd, exp max_radio matrix size: %zd\n",
 			sizeof(buf), MAX_RADIO_MATRIX_SIZE));
 		err = BCME_BUFTOOSHORT;
 		goto fail;

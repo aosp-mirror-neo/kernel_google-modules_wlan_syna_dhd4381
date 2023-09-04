@@ -32,6 +32,8 @@
 #ifdef WL_CFG80211
 #include <wl_cfg80211.h>
 #include <wl_cfgscan.h>
+#else
+#define WL_DBG_PRINT_SYSTEM_TIME
 #endif /* WL_CFG80211 */
 
 #if defined(IL_BIGENDIAN)
@@ -514,6 +516,7 @@ int wldev_get_datarate(struct net_device *dev, int *datarate)
 	return error;
 }
 
+#ifdef WL_CFG80211
 extern chanspec_t
 wl_chspec_driver_to_host(chanspec_t chanspec);
 #define WL_EXTRA_BUF_MAX 2048
@@ -574,6 +577,7 @@ int wldev_get_mode(
 	buf = NULL;
 	return error;
 }
+#endif /* WL_CFG80211 */
 
 int wldev_set_country(
 	struct net_device *dev, char *country_code, bool notify, int revinfo)

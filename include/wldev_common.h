@@ -25,6 +25,9 @@
 
 #include <wlioctl.h>
 
+/* regdomain country code len */
+#define WL_CCODE_LEN	2u
+
 /* wl_dev_ioctl - get/set IOCTLs, will call net_device's do_ioctl (or
  *  netdev_ops->ndo_do_ioctl in new kernels)
  *  @dev: the net_device handle

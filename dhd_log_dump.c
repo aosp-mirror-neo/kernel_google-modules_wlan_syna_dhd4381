@@ -225,8 +225,11 @@ void dhd_schedule_log_dump(dhd_pub_t *dhdp, void *type)
 void
 dhd_print_buf_addr(dhd_pub_t *dhdp, char *name, void *buf, unsigned int size)
 {
-	if ((dhdp->memdump_enabled == DUMP_MEMONLY) ||
+	if (
+#ifdef DHD_FW_COREDUMP
+		(dhdp->memdump_enabled == DUMP_MEMONLY) ||
 		(dhdp->memdump_enabled == DUMP_MEMFILE_BUGON) ||
+#endif /* DHD_FW_COREDUMP */
 		(dhdp->memdump_type == DUMP_TYPE_SMMU_FAULT) ||
 #ifdef DHD_DETECT_CONSECUTIVE_MFG_HANG
 		(dhdp->op_mode & DHD_FLAG_MFG_MODE &&

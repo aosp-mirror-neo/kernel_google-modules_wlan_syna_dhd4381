@@ -373,8 +373,10 @@ typedef struct dhd_info {
 #if defined(BCMDBUS)
 	struct task_struct *fw_download_task;
 	struct semaphore fw_download_lock;
+	bool fw_download_thread_exit;
 #endif /* BCMDBUS */
 #endif /* defined(BCM_DNGL_EMBEDIMAGE) || defined(BCM_REQUEST_FW) */
+	uint32 flag_kobj;    /* Add for duplicate kobj processing */
 	struct kobject dhd_kobj;
 	timer_list_compat_t timesync_timer;
 #if defined(BT_OVER_SDIO)

@@ -550,10 +550,13 @@ int dhd_dongle_ramsize;
 
 uint dhd_doflow = TRUE;
 uint dhd_dpcpoll = FALSE;
+/* SR memory size */
+uint dhd_srmem = 0;
 
 #ifdef linux
 module_param(dhd_doflow, uint, 0644);
 module_param(dhd_dpcpoll, uint, 0644);
+module_param(dhd_srmem, uint, 0644);
 #endif
 
 static bool dhd_alignctl;
@@ -3092,12 +3095,6 @@ dhd_bus_rxctl(struct dhd_bus *bus, uchar *msg, uint msglen)
 			bus->dhd->rxcnt_timeout++;
 		DHD_ERROR(("%s: rxcnt_timeout=%d, rxlen=%d\n", __FUNCTION__,
 			bus->dhd->rxcnt_timeout, rxlen));
-#ifdef WL_CFGVENDOR_SEND_ALERT_EVENT
-		if (!bus->dhd->dongle_trap_occured) {
-			bus->dhd->alert_reason = ALERT_IOCTL_TIMEOUT;
-			dhd_os_send_alert_message(bus->dhd);
-		}
-#endif /* WL_CFGVENDOR_SEND_ALERT_EVENT */
 #ifdef DHD_FW_COREDUMP
 		/* collect socram dump */
 		if (bus->dhd->memdump_enabled) {
@@ -3560,9 +3557,15 @@ dhdsdio_readshared(dhd_bus_t *bus, sdpcm_shared_t *sh)
 	 * If SR is not implemented in 43430 FW we should not adjust shaddr
 	 * XXX Should be REMOVED after SR will be implemented in 43430 FW
 	 */
-	if ((CHIPID(bus->sih->chip) == BCM43430_CHIP_ID ||
-		CHIPID(bus->sih->chip) == BCM43018_CHIP_ID) && !dhdsdio_sr_cap(bus))
-		bus->srmemsize = 0;
+	if ((CHIPID(bus->sih->chip) == BCM43430_CHIP_ID) && dhdsdio_sr_cap(bus)) {
+		if (dhd_srmem) {
+			bus->srmemsize = dhd_srmem;
+		} else {
+			/* 43436/8 default sr size is 64K */
+			bus->srmemsize = 0x10000;
+		}
+		DHD_ERROR(("%s srmem size is set %x\n", __func__, bus->srmemsize));
+	}
 
 	shaddr = bus->dongle_ram_base + bus->ramsize - 4;
 	i = 0;
@@ -3573,7 +3576,7 @@ dhdsdio_readshared(dhd_bus_t *bus, sdpcm_shared_t *sh)
 
 		addr = ltoh32(addr);
 
-		DHD_INFO(("sdpcm_shared address 0x%08X\n", addr));
+		DHD_INFO(("sdpcm_shared shaddr %x addr 0x%08X\n", shaddr, addr));
 
 		/*
 		 * Check if addr is valid.
@@ -3898,14 +3901,6 @@ printbuf:
 	if (l_sdpcm_shared.flags & (SDPCM_SHARED_ASSERT | SDPCM_SHARED_TRAP)) {
 		DHD_ERROR(("%s: %s\n", __FUNCTION__, strbuf.origbuf));
 	}
-
-
-#ifdef WL_CFGVENDOR_SEND_ALERT_EVENT
-	if (l_sdpcm_shared.flags & SDPCM_SHARED_TRAP) {
-		bus->dhd->alert_reason = ALERT_DONGLE_TRAP;
-		dhd_os_send_alert_message(bus->dhd);
-	}
-#endif /* WL_CFGVENDOR_SEND_ALERT_EVENT */
 
 #if defined(DHD_FW_COREDUMP)
 	if (bus->dhd->memdump_enabled && (l_sdpcm_shared.flags & SDPCM_SHARED_TRAP)) {

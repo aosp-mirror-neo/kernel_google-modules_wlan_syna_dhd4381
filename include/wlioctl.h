@@ -31174,14 +31174,21 @@ typedef struct wl_ext_auth_evt {
 
 /* SAR related parameter and structure */
 #define MAX_5G_SUBBAND       4
+#define MAX_6G_SUBBAND	     6
 #define SAR_PARAM_V1_VSDB    1
 #define SAR_PARAM_V2_RSDB    2
+#define SAR_PARAM_6G_V3_VSDB    3
+#define SAR_PARAM_6G_V4_RSDB    4
 
 typedef struct _sarctrl_single_set {
 	uint32 sarctrl_2g;
 	uint32 sarctrl_2g_2;
 	uint32 sarctrl_5gs[MAX_5G_SUBBAND];
 	uint32 sarctrl_5gs_2[MAX_5G_SUBBAND];
+#if defined(WL_BAND6G) || defined(WL_6G_BAND)
+	uint32 sarctrl_6gs[MAX_6G_SUBBAND];
+	uint32 sarctrl_6gs_2[MAX_6G_SUBBAND];
+#endif /* WL_BAND6G || WL_6G_BAND */
 } sarctrl_single_set;
 #define CONST_SARCTRL_SINGLE_SET_QTY    (sizeof(sarctrl_single_set)/sizeof(uint32))
 

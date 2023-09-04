@@ -50,6 +50,9 @@
 #ifdef DHD_WIFI_SHUTDOWN
 extern void wifi_plat_dev_drv_shutdown(struct platform_device *pdev);
 #endif
+#if defined(BCMSDIO) && defined(BCMDHD_MODULAR) && defined(RMMOD_CARD_DETECT)
+extern int sdioh_reset_sdio(void);
+#endif /* defined(BCMSDIO) && defined(BCMDHD_MODULAR) && defined(RMMOD_CARD_DETECT) */
 
 bool cfg_multichip = FALSE;
 bcmdhd_wifi_platdata_t *dhd_wifi_platdata = NULL;
@@ -590,6 +593,10 @@ void wifi_ctrlfunc_unregister_drv(void)
 			wifi_platform_set_power(adapter, FALSE, WIFI_TURNOFF_DELAY);
 			wifi_platform_bus_enumerate(adapter, FALSE);
 		}
+#if defined(BCMSDIO) && defined(BCMDHD_MODULAR) && defined(RMMOD_CARD_DETECT)
+		wifi_platform_set_power(adapter, TRUE, WIFI_TURNON_DELAY);
+		sdioh_reset_sdio();
+#endif /* defined(BCMSDIO) && defined(BCMDHD_MODULAR) && defined(RMMOD_CARD_DETECT) */
 	}
 // modify for compaibility
 #if defined(BCMDHD_MODULAR) && defined(BOARD_MODULAR_INIT)
