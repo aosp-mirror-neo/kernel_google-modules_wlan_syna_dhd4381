@@ -11696,7 +11696,10 @@ wl_cfgvendor_set_dtim_config(struct wiphy *wiphy,
 				set = (dtim_multiplier > 0) ? FALSE : TRUE;
 				cfg->suspend_bcn_li_dtim = dtim_multiplier;
 				cfg->max_dtim_enable = set ? TRUE : FALSE;
-				if (cfg->soft_suspend) {
+#ifndef DTIM_MULTIPLIER_FIXED
+				if (cfg->soft_suspend)
+#endif /* !DTIM_MULTIPLIER_FIXED */
+				{
 					wl_cfg80211_set_suspend_bcn_li_dtim(cfg, net, TRUE);
 				}
 				break;

@@ -9072,6 +9072,11 @@ wl_cfg80211_set_suspend_bcn_li_dtim(struct bcm_cfg80211 *cfg,
 	int lpas = 0;
 	int bcn_to_dly = 0;
 	int bcn_li_dtim = 0;
+#ifdef DTIM_MULTIPLIER_FIXED
+	bcn_li_dtim = (cfg->suspend_bcn_li_dtim) ? (cfg->suspend_bcn_li_dtim) : 0;
+#elif defined(CUSTOM_DTIM_MULTIPLIER)
+	bcn_li_dtim = CUSTOM_DTIM_MULTIPLIER;
+#endif /* DTIM_MULTIPLIER_FIXED */
 
 	if (suspend) {
 		wl_get_dtim_settings(cfg, dev, suspend, &bcn_li_dtim, &lpas, &bcn_to_dly);
