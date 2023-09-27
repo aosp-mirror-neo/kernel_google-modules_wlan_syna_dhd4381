@@ -3254,7 +3254,7 @@ extern char fw_path2[MOD_PARAM_PATHLEN];
 #if defined(SUPPORT_MULTIPLE_NVRAM) || defined(SUPPORT_MULTIPLE_CLMBLOB)
 #define MAX_HW_INFO_LEN   10u
 #define MAX_HW_EXT_LEN    (MAX_HW_INFO_LEN * 2)
-#define MAX_FILE_COUNT    8u
+//#define MAX_FILE_COUNT    8u
 #define MAX_FILE_LEN      90u
 #endif /* SUPPORT_MULTIPLE_NVRAM || SUPPORT_MULTIPLE_CLMBLOB */
 

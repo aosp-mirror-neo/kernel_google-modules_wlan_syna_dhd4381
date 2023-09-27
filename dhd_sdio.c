@@ -91,6 +91,10 @@
 #endif /* FW_SIGNATURE */
 #include <fwpkg_utils.h>
 
+#ifdef SUPPORT_MULTIPLE_NVRAM
+#include <dhd_linux.h>
+#endif /* SUPPORT_MULTIPLE_NVRAM */
+
 bool dhd_mp_halting(dhd_pub_t *dhdp);
 extern void bcmsdh_waitfor_iodrain(void *sdh);
 extern void bcmsdh_reject_ioreqs(void *sdh, bool reject);
@@ -9402,6 +9406,13 @@ dhdsdio_download_firmware(struct dhd_bus *bus, osl_t *osh, void *sdh)
 		return BCME_BADARG;
 	}
 #endif /* SUPPORT_MULTIPLE_REVISION */
+
+#ifdef SUPPORT_MULTIPLE_NVRAM
+	if (dhd_get_platform_naming_for_nvram_clmblob_file(NVRAM, bus->nv_path) != BCME_OK) {
+		DHD_ERROR(("%s: Platform's NVRAMs file don't exist."
+			" Download default NVRAM file.\n", __FUNCTION__));
+	}
+#endif /* SUPPORT_MULTIPLE_NVRAM */
 
 #if defined(DHD_BLOB_EXISTENCE_CHECK)
 	dhd_set_blob_support(bus->dhd, bus->fw_path);
