@@ -779,6 +779,7 @@ else
 endif
   DHDCFLAGS += -DDHD_SR_FIX
   DHDCFLAGS += -DWL_5P9G
+  DHDCFLAGS += -DDHD_SI_WD_RESET
 
 # New Features
   DHDCFLAGS += -DWL11U
