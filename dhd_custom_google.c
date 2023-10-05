@@ -215,10 +215,10 @@ typedef struct {
 } product_info_t;
 
 product_info_t product_table[] = {
-	{8,{"S"}},
-	{9,{"S"}},
-	{10,{"L"}},
-	{11,{"L"}},
+	{8,{"FSE22"}},
+	{9,{"FSE22"}},
+	{10,{"FL22"}},
+	{11,{"FL22"}},
 };
 
 enum hw_stage_attr {
