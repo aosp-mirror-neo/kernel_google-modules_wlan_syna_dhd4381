@@ -154,9 +154,6 @@ int log_print_threshold = 0;
  */
 #ifdef DHD_DEBUGABILITY_LOG_DUMP_RING
 int dhd_msg_level = DHD_ERROR_VAL | DHD_EVENT_VAL
-#ifdef BOARD_HIKEY
-		| DHD_FWLOG_VAL
-#endif /* BOARD_HIKEY */
 #ifndef DHD_REDUCE_PM_LOG
 		| DHD_RPM_VAL
 #endif /* REDUCE_PM_LOG */
