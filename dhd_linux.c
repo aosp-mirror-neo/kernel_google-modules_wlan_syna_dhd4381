@@ -1243,9 +1243,6 @@ static int dhd_pm_callback(struct notifier_block *nfb, unsigned long action, voi
 #ifdef DHD_CUSTOM_CONFIG_RTS_IN_SUSPEND
 	dhd_config_rts_in_suspend(&dhdinfo->pub, suspend);
 #endif /* DHD_CUSTOM_CONFIG_RTS_IN_SUSPEND */
-#ifdef CUSTOM_EVENT_PM_WAKE
-	dhd_set_excess_pm_awake(&dhdinfo->pub, suspend);
-#endif /* CUSTOM_EVENT_PM_WAKE */
 
 #if defined(SUPPORT_P2P_GO_PS) && defined(PROP_TXSTATUS)
 	if (suspend) {
@@ -2402,6 +2399,9 @@ static int dhd_set_suspend(int value, dhd_pub_t *dhd)
 					DHD_ERROR(("failed to set intr_width (%d)\n", ret));
 				}
 #endif /* DYNAMIC_SWOOB_DURATION */
+#ifdef CUSTOM_EVENT_PM_WAKE
+				dhd_set_excess_pm_awake(dhd, TRUE);
+#endif /* CUSTOM_EVENT_PM_WAKE */
 #endif /* DHD_USE_EARLYSUSPEND || DHD_USE_PM_SLEEP */
 #ifdef WL_CFG80211
 				wl_cfg80211_soft_suspend(dev, TRUE);
@@ -2472,6 +2472,9 @@ static int dhd_set_suspend(int value, dhd_pub_t *dhd)
 					}
 				}
 				dhd_os_suppress_logging(dhd, FALSE);
+#ifdef CUSTOM_EVENT_PM_WAKE
+				dhd_set_excess_pm_awake(dhd, FALSE);
+#endif /* CUSTOM_EVENT_PM_WAKE */
 #endif /* DHD_USE_EARLYSUSPEND || DHD_USE_PM_SLEEP */
 #ifdef WL_CFG80211
 				wl_cfg80211_soft_suspend(dev, FALSE);
