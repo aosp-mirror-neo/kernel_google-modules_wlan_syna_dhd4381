@@ -194,7 +194,7 @@ typedef sta_info_v4_t wlcfg_sta_info_t;
 
 #define CH_TO_CHSPC(band, _channel) \
 	((_channel | band) | WL_CHANSPEC_BW_20 | WL_CHANSPEC_CTL_SB_NONE)
-#ifdef EXT_REG_INFO
+#ifdef EXT_REGD_INFO
 #define HW_VALUE_CHANNEL_2G(_channel) _channel
 #define HW_VALUE_CHANNEL_5G(_channel) _channel
 #define HW_VALUE_CHANNEL_6G(_channel) (CH_MAX_5G_CHANNEL  + _channel)
@@ -204,7 +204,7 @@ typedef sta_info_v4_t wlcfg_sta_info_t;
 #define HW_VALUE_CHANNEL_5G(_channel) CH_TO_CHSPC(WL_CHANSPEC_BAND_5G, _channel)
 #define HW_VALUE_CHANNEL_6G(_channel) CH_TO_CHSPC(WL_CHANSPEC_BAND_6G, _channel)
 #define HW_VALUE_CHANNEL_6G_2(_channel) 0x5002
-#endif /*  EXT_REG_INFO */
+#endif /*  EXT_REGD_INFO */
 #define CHAN2G(_channel, _freq, _flags) {			\
 	.band			= IEEE80211_BAND_2GHZ,		\
 	.center_freq		= (_freq),			\
@@ -3482,6 +3482,20 @@ extern s32 wl_cfg80211_set_wsec_info(struct net_device *dev, uint32 *data,
 #define CH_DEFAULT_FLAGS    IEEE80211_CHAN_DISABLED
 #endif /* (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 16, 0)) */
 
+#ifdef EXT_REGD_INFO
+#define WL_CHANNEL_ARRAY_INIT(band_chan_arr) \
+do { \
+        u32 arr_size, k; \
+        arr_size = ARRAYSIZE(band_chan_arr); \
+        for (k = 0; k < arr_size; k++) { \
+                band_chan_arr[k].flags =  CH_DEFAULT_FLAGS \
+                                        | IEEE80211_CHAN_NO_HT40 \
+                                        | IEEE80211_CHAN_NO_80MHZ \
+                                        | IEEE80211_CHAN_NO_160MHZ; \
+        } \
+} while (0)
+
+#else
 #define WL_CHANNEL_ARRAY_INIT(band_chan_arr)	\
 do {	\
 	u32 arr_size, k;	\
@@ -3490,6 +3504,7 @@ do {	\
 		band_chan_arr[k].flags = IEEE80211_CHAN_DISABLED;	\
 	}	\
 } while (0)
+#endif /* EXT_REGD_INFO */
 
 #define WL_CHANNEL_COPY_FLAG(band_chan_arr)    \
 do {   \
