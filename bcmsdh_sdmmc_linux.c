@@ -237,6 +237,9 @@ static int bcmsdh_sdmmc_suspend(struct device *pdev)
 		dhd_mmc_suspend = FALSE;
 		return err;
 	}
+#ifdef DHD_WAKE_STATUS
+	bcmsdh_set_get_wake(sdioh->bcmsdh, 1);
+#endif /* DHD_WAKE_STATUS */
 	smp_mb();
 
 	return 0;
