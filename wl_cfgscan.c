@@ -1330,8 +1330,10 @@ wl_cfgscan_notify_pfn_complete(struct bcm_cfg80211 *cfg, bcm_struct_cfgdev *cfgd
 	BCM_REFERENCE(dhdp);
 
 #ifdef GSCAN_SUPPORT
+#ifndef DISABLE_ANDROID_GSCAN
 	err = wl_notify_gscan_event(cfg, cfgdev, e, data);
 	return err;
+#endif /* DISABLE_ANDROID_GSCAN */
 #endif
 	mutex_lock(&cfg->scan_sync);
 
