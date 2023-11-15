@@ -4382,7 +4382,8 @@ wl_cfg80211_create_iface(struct wiphy *wiphy,
 	 * the host interface creation.
 	 */
 	new_ndev = wl_cfg80211_post_ifcreate(primary_ndev,
-		event, addr, name, false);
+		event, addr, name,
+		(wl_iftype == WL_IF_TYPE_NAN ? true : false));
 
 	if (new_ndev) {
 		/* Iface post ops successful. Return ndev/wdev ptr */
@@ -4404,6 +4405,7 @@ wl_cfg80211_del_iface(struct wiphy *wiphy, struct wireless_dev *wdev)
 	long timeout;
 	u16 wl_iftype;
 	u16 wl_mode;
+	struct net_info *netinfo;
 
 	WL_DBG(("Enter\n"));
 
@@ -4437,9 +4439,13 @@ wl_cfg80211_del_iface(struct wiphy *wiphy, struct wireless_dev *wdev)
 
 	memset(&cfg->if_event_info, 0, sizeof(cfg->if_event_info));
 
-	if (cfg80211_to_wl_iftype(ndev->ieee80211_ptr->iftype,
-		&wl_iftype, &wl_mode) < 0) {
-		return -EINVAL;
+	if ((netinfo = wl_get_netinfo_by_wdev(cfg, wdev)) != NULL)
+		wl_iftype = netinfo->iftype;
+	else {
+		if (cfg80211_to_wl_iftype(ndev->ieee80211_ptr->iftype,
+			&wl_iftype, &wl_mode) < 0) {
+			return -EINVAL;
+		}
 	}
 
 	WL_DBG(("del interface. bssidx:%d cfg_iftype:%d wl_iftype:%d",
@@ -4498,7 +4504,9 @@ exit:
 		}
 #endif /* WL_STATIC_IF */
 	} else {
-		ret = wl_cfg80211_post_ifdel(ndev, false, cfg->if_event_info.ifidx);
+		ret = wl_cfg80211_post_ifdel(ndev,
+			(wl_iftype == WL_IF_TYPE_NAN ? true : false),
+			cfg->if_event_info.ifidx);
 		if (unlikely(ret)) {
 			WL_ERR(("post_ifdel failed\n"));
 		}
