@@ -6561,7 +6561,7 @@ dhd_stop(struct net_device *net)
 					dhd->event_data.fmts_size);
 			}
 			if (dhd->event_data.raw_fmts) {
-				MFREE(dhd->pub.osh, dhd->event_data.raw_fmts,
+				KVMFREE(dhd->pub.osh, dhd->event_data.raw_fmts,
 					dhd->event_data.raw_fmts_size);
 			}
 			if (dhd->event_data.raw_sstr) {
@@ -8297,7 +8297,7 @@ dhd_init_logstrs_array(osl_t *osh, dhd_event_log_t *temp)
 	if (temp->raw_fmts != NULL) {
 		raw_fmts = temp->raw_fmts;	/* reuse already malloced raw_fmts */
 	} else {
-		raw_fmts = MALLOC(osh, logstrs_size);
+		raw_fmts = KVMALLOCZ(osh, logstrs_size);
 		if (raw_fmts == NULL) {
 			DHD_ERROR(("%s: Failed to allocate memory \n", __FUNCTION__));
 			goto fail;
@@ -8320,7 +8320,7 @@ fail:
 		dhd_os_close_img_fwreq(fw);
 	}
 	if (raw_fmts) {
-		MFREE(osh, raw_fmts, logstrs_size);
+		KVMFREE(osh, raw_fmts, logstrs_size);
 	}
 	if (temp->fmts != NULL) {
 		MFREE(osh, temp->fmts, temp->num_fmts * sizeof(char *));
@@ -8502,7 +8502,7 @@ dhd_init_logstrs_array(osl_t *osh, dhd_event_log_t *temp)
 	if (temp->raw_fmts != NULL) {
 		raw_fmts = temp->raw_fmts;	   /* reuse already malloced raw_fmts */
 	} else {
-		raw_fmts = MALLOC(osh, logstrs_size);
+		raw_fmts = KVMALLOCZ(osh, logstrs_size);
 		if (raw_fmts == NULL) {
 			DHD_ERROR(("%s: Failed to allocate memory \n", __FUNCTION__));
 			goto fail;
@@ -8525,7 +8525,7 @@ dhd_init_logstrs_array(osl_t *osh, dhd_event_log_t *temp)
 
 	fail:
 	if (raw_fmts) {
-		MFREE(osh, raw_fmts, logstrs_size);
+		KVMFREE(osh, raw_fmts, logstrs_size);
 	}
 	if (temp->fmts != NULL) {
 		MFREE(osh, temp->fmts, temp->num_fmts * sizeof(char *));
@@ -13725,7 +13725,7 @@ void dhd_detach(dhd_pub_t *dhdp)
 					dhd->event_data.fmts_size);
 		}
 		if (dhd->event_data.raw_fmts) {
-			MFREE(dhd->pub.osh, dhd->event_data.raw_fmts,
+			KVMFREE(dhd->pub.osh, dhd->event_data.raw_fmts,
 					dhd->event_data.raw_fmts_size);
 		}
 		if (dhd->event_data.raw_sstr) {
