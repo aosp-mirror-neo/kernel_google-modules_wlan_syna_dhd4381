@@ -362,9 +362,9 @@ typedef struct dhd_bus {
 	int32		sd_rxchain;		/* If bcmsdh api accepts PKT chains */
 	bool		use_rxchain;		/* If dhd should use PKT chains */
 	bool		sleeping;		/* Is SDIO bus sleeping? */
-#if defined(LINUX) && defined(SUPPORT_P2P_GO_PS)
+#if defined(LINUX) && (defined(SUPPORT_P2P_GO_PS) || defined(SUSPEND_BUS_SLEEP))
 	wait_queue_head_t bus_sleep;
-#endif /* LINUX && SUPPORT_P2P_GO_PS */
+#endif /* LINUX && (SUPPORT_P2P_GO_PS || SUSPEND_BUS_SLEEP) */
 	uint		rxflow_mode;		/* Rx flow control mode */
 	bool		rxflow;			/* Is rx flow control on */
 	uint		prev_rxlim_hit;		/* Is prev rx limit exceeded (per dpc schedule) */
@@ -1958,9 +1958,9 @@ dhdsdio_bussleep(dhd_bus_t *bus, bool sleep)
 		err = bcmsdh_iovar_op(bus->sdh, "sd3_tuning_disable", NULL, 0,
 			&sd3_tuning_disable, sizeof(sd3_tuning_disable), TRUE);
 #endif /* BCMSDIOH_STD */
-#if defined(LINUX) && defined(SUPPORT_P2P_GO_PS)
+#if defined(LINUX) && (defined(SUPPORT_P2P_GO_PS) || defined(SUSPEND_BUS_SLEEP))
 		wake_up(&bus->bus_sleep);
-#endif /* LINUX && SUPPORT_P2P_GO_PS */
+#endif /* LINUX && (SUPPORT_P2P_GO_PS || SUSPEND_BUS_SLEEP) */
 		/* XXX Should be able to turn off clock and power */
 		/* XXX Make sure GPIO interrupt input is enabled */
 	} else {
@@ -8856,9 +8856,9 @@ dhdsdio_probe(uint16 venid, uint16 devid, uint16 bus_no, uint16 slot,
 	bus->bt_use_count = 0;
 #endif
 
-#if defined(LINUX) && defined(SUPPORT_P2P_GO_PS)
+#if defined(LINUX) && (defined(SUPPORT_P2P_GO_PS) || defined(SUSPEND_BUS_SLEEP))
 	init_waitqueue_head(&bus->bus_sleep);
-#endif /* LINUX && SUPPORT_P2P_GO_PS */
+#endif /* LINUX && (SUPPORT_P2P_GO_PS || SUSPEND_BUS_SLEEP) */
 
 	/* attempt to attach to the dongle */
 	if (!(dhdsdio_probe_attach(bus, osh, sdh, regsva, devid))) {
@@ -9634,9 +9634,9 @@ static int
 dhdsdio_suspend(void *context)
 {
 	int ret = 0;
-#ifdef SUPPORT_P2P_GO_PS
+#if defined(SUPPORT_P2P_GO_PS) || defined(SUSPEND_BUS_SLEEP)
 	int wait_time = 0;
-#endif /* SUPPORT_P2P_GO_PS */
+#endif /* SUPPORT_P2P_GO_PS || SUSPEND_BUS_SLEEP */
 
 #if defined(LINUX)
 	dhd_bus_t *bus = (dhd_bus_t*)context;
@@ -9685,21 +9685,24 @@ dhdsdio_suspend(void *context)
 	DHD_BUS_BUSY_SET_SUSPEND_IN_PROGRESS(bus->dhd);
 	DHD_LINUX_GENERAL_UNLOCK(bus->dhd, flags);
 
-#ifdef SUPPORT_P2P_GO_PS
+#if defined(SUPPORT_P2P_GO_PS) || defined(SUSPEND_BUS_SLEEP)
 	if (bus->idletime > 0) {
 		wait_time = msecs_to_jiffies(bus->idletime * dhd_watchdog_ms);
 	}
-#endif /* SUPPORT_P2P_GO_PS */
+#endif /* SUPPORT_P2P_GO_PS || SUSPEND_BUS_SLEEP */
 	ret = dhd_os_check_wakelock(bus->dhd);
-#ifdef SUPPORT_P2P_GO_PS
+#if defined(SUPPORT_P2P_GO_PS) || defined(SUSPEND_BUS_SLEEP)
 	if ((!ret) && (bus->dhd->up) && (bus->dhd->op_mode != DHD_FLAG_HOSTAP_MODE)) {
+		DHD_ERROR(("%s wait_time = %d\n", __FUNCTION__, wait_time));
 		if (wait_event_timeout(bus->bus_sleep, bus->sleeping, wait_time) == 0) {
 			if (!bus->sleeping) {
+				DHD_ERROR(("%s bus non-sleep\n", __FUNCTION__));
 				ret = 1;
 			}
 		}
 	}
-#endif /* SUPPORT_P2P_GO_PS */
+#endif /* SUPPORT_P2P_GO_PS || SUSPEND_BUS_SLEEP */
+	DHD_ERROR(("%s bus is sleeping\n", __FUNCTION__));
 
 	DHD_LINUX_GENERAL_LOCK(bus->dhd, flags);
 	if (ret) {
