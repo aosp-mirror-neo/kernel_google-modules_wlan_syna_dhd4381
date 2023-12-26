@@ -1617,6 +1617,20 @@ dhdsdio_htclk(dhd_bus_t *bus, bool on, bool pendok)
 			return BCME_ERROR;
 		}
 #endif /* BCMSDIOLITE */
+#ifdef SDIO_ISO_EXT
+		devctl = bcmsdh_cfg_read(sdh, SDIO_FUNC_1, SBSDIO_DEVICE_CTL, &err);
+		if (devctl & SBSDIO_DEVCTL_PADS_ISO) {
+			DHD_INFO(("dhdsdio_htclk: request %s rd devctl 0x%x\n",
+				(on ? "ON" : "OFF"),
+				devctl));
+			devctl &= ~SBSDIO_DEVCTL_PADS_ISO;
+			bcmsdh_cfg_write(sdh, SDIO_FUNC_1, SBSDIO_DEVICE_CTL, devctl, NULL);   /* enable d0-d3 pin */
+			devctl = bcmsdh_cfg_read(sdh, SDIO_FUNC_1, SBSDIO_DEVICE_CTL, &err);
+			DHD_INFO(("dhdsdio_htclk: request %s wr devctl 0x%x\n",
+				(on ? "ON" : "OFF"),
+				devctl));
+		}
+#endif /* SDIO_ISO_EXT */
 		/* Mark clock available */
 		bus->clkstate = CLK_AVAIL;
 		DHD_INFO(("CLKCTL: turned ON\n"));
@@ -1878,6 +1892,9 @@ dhdsdio_bussleep(dhd_bus_t *bus, bool sleep)
 #if defined(BCMSDIOH_STD)
 	uint32 sd3_tuning_disable = FALSE;
 #endif /* BCMSDIOH_STD */
+#ifdef SDIO_ISO_EXT
+	uint8 devctl;
+#endif /* SDIO_ISO_EXT */
 
 	DHD_INFO(("dhdsdio_bussleep: request %s (currently %s)\n",
 	         (sleep ? "SLEEP" : "WAKE"),
@@ -1948,6 +1965,18 @@ dhdsdio_bussleep(dhd_bus_t *bus, bool sleep)
 			/* Leave interrupts enabled since device can exit sleep and
 			 * interrupt host
 			 */
+#ifdef SDIO_ISO_EXT
+			devctl = bcmsdh_cfg_read(sdh, SDIO_FUNC_1, SBSDIO_DEVICE_CTL, &err);
+			DHD_INFO(("dhdsdio_bussleep: request %s rd devctl 0x%x\n",
+				(sleep ? "SLEEP" : "WAKE"),
+				devctl));
+			devctl |= SBSDIO_DEVCTL_PADS_ISO;
+			bcmsdh_cfg_write(sdh, SDIO_FUNC_1, SBSDIO_DEVICE_CTL, devctl, NULL);   /* disable d0-d3 pin */
+			devctl = bcmsdh_cfg_read(sdh, SDIO_FUNC_1, SBSDIO_DEVICE_CTL, &err);
+			DHD_INFO(("dhdsdio_bussleep: request %s wr devctl 0x%x\n",
+				(sleep ? "SLEEP" : "WAKE"),
+				devctl));
+#endif /* SDIO_ISO_EXT */
 			err = dhdsdio_clk_devsleep_iovar(bus, TRUE /* sleep */);
 		}
 
@@ -1996,6 +2025,20 @@ dhdsdio_bussleep(dhd_bus_t *bus, bool sleep)
 			}
 		} else {
 			err = dhdsdio_clk_devsleep_iovar(bus, FALSE /* wake */);
+#ifdef SDIO_ISO_EXT
+			devctl = bcmsdh_cfg_read(sdh, SDIO_FUNC_1, SBSDIO_DEVICE_CTL, &err);
+			if (devctl & SBSDIO_DEVCTL_PADS_ISO) {
+				DHD_INFO(("dhdsdio_bussleep: request %s rd devctl 0x%x\n",
+					(sleep ? "SLEEP" : "WAKE"),
+					devctl));
+				devctl &= ~SBSDIO_DEVCTL_PADS_ISO;
+				bcmsdh_cfg_write(sdh, SDIO_FUNC_1, SBSDIO_DEVICE_CTL, devctl, NULL);   /* enable d0-d3 pin */
+				devctl = bcmsdh_cfg_read(sdh, SDIO_FUNC_1, SBSDIO_DEVICE_CTL, &err);
+				DHD_INFO(("dhdsdio_bussleep: request %s wr devctl 0x%x\n",
+					(sleep ? "SLEEP" : "WAKE"),
+					devctl));
+			}
+#endif /* SDIO_ISO_EXT */
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 27))
 			if (err < 0) {
 				struct net_device *net = NULL;
