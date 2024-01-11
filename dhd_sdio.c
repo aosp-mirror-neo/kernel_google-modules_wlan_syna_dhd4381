@@ -3099,6 +3099,12 @@ dhd_bus_rxctl(struct dhd_bus *bus, uchar *msg, uint msglen)
 			bus->dhd->rxcnt_timeout++;
 		DHD_ERROR(("%s: rxcnt_timeout=%d, rxlen=%d\n", __FUNCTION__,
 			bus->dhd->rxcnt_timeout, rxlen));
+#ifdef WL_CFGVENDOR_SEND_ALERT_EVENT
+		if (!bus->dhd->dongle_trap_occured) {
+			bus->dhd->alert_reason = ALERT_IOCTL_TIMEOUT;
+			dhd_os_send_alert_message(bus->dhd);
+		}
+#endif /* WL_CFGVENDOR_SEND_ALERT_EVENT */
 #ifdef DHD_FW_COREDUMP
 		/* collect socram dump */
 		if (bus->dhd->memdump_enabled) {
@@ -3905,6 +3911,13 @@ printbuf:
 	if (l_sdpcm_shared.flags & (SDPCM_SHARED_ASSERT | SDPCM_SHARED_TRAP)) {
 		DHD_ERROR(("%s: %s\n", __FUNCTION__, strbuf.origbuf));
 	}
+
+#ifdef WL_CFGVENDOR_SEND_ALERT_EVENT
+	if (l_sdpcm_shared.flags & SDPCM_SHARED_TRAP) {
+		bus->dhd->alert_reason = ALERT_DONGLE_TRAP;
+		dhd_os_send_alert_message(bus->dhd);
+	}
+#endif /* WL_CFGVENDOR_SEND_ALERT_EVENT */
 
 #if defined(DHD_FW_COREDUMP)
 	if (bus->dhd->memdump_enabled && (l_sdpcm_shared.flags & SDPCM_SHARED_TRAP)) {
