@@ -432,13 +432,12 @@ dhd_wlan_init_hardware_info(void)
 		// Read hw product
 		if (of_property_read_u32(node, HW_PRODUCT, &hw_product)) {
 			DHD_ERROR(("%s: Failed to get hw product\n", __FUNCTION__));
-			goto exit;
-		}
-
-		for (i = 0; i < ARRAYSIZE(product_table); i ++) {
-			if (hw_product == product_table[i].id) {
-				strcpy(val_product, product_table[i].product);
-				break;
+		} else {
+			for (i = 0; i < ARRAYSIZE(product_table); i ++) {
+				if (hw_product == product_table[i].id) {
+					strcpy(val_product, product_table[i].product);
+					break;
+				}
 			}
 		}
 		DHD_ERROR(("%s: hw_product is %d, val_product is %s\n", __FUNCTION__, hw_product, val_product));
@@ -452,13 +451,12 @@ dhd_wlan_init_hardware_info(void)
 
 		if (of_property_read_string(node, HW_SKU, &hw_sku)) {
 			DHD_ERROR(("%s: Failed to get hw sku\n", __FUNCTION__));
-			goto exit;
-		}
-
-		for (i = 0; i < ARRAYSIZE(sku_table); i ++) {
-			if (strcmp(hw_sku, sku_table[i].hw_id) == 0) {
-				strcpy(val_sku, sku_table[i].sku);
-				break;
+		} else {
+			for (i = 0; i < ARRAYSIZE(sku_table); i ++) {
+				if (strcmp(hw_sku, sku_table[i].hw_id) == 0) {
+					strcpy(val_sku, sku_table[i].sku);
+					break;
+				}
 			}
 		}
 		DHD_ERROR(("%s: hw_sku is %s, val_sku is %s\n", __FUNCTION__, hw_sku, val_sku));
