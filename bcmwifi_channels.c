@@ -2382,7 +2382,11 @@ wf_chspec_primary20_chan(chanspec_t chspec)
 	chanspec_bw_t bw;
 	uint sb;
 
-	ASSERT(!wf_chspec_malformed(chspec));
+	/* ASSERT(!wf_chspec_malformed(chspec)); */
+	if (wf_chspec_malformed(chspec)) {
+		WARN(1, "wf_chspec_primary20_chan: chanspec %x\n", chspec);
+		return INVCHANNEL;
+	}
 
 	/* Is there a sideband ? */
 	if (CHSPEC_IS20(chspec)) {

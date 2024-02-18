@@ -201,6 +201,10 @@ add_roam_cache_list(uint8 *SSID, uint32 SSID_len, chanspec_t chanspec)
 	}
 
 	roam_cache[n_roam_cache].ssid_len = SSID_len;
+	if (wf_chspec_malformed(chanspec)) {
+		WL_ERR(("SSID %.32s LEN %d CHSPEC %x\n",
+			SSID, SSID_len, chanspec));
+	}
 	channel = wf_chspec_ctlchan(chanspec);
 	WL_DBG(("CHSPEC  = %s, CTL %d SSID %.32s\n",
 		wf_chspec_ntoa_ex(chanspec, chanbuf), channel, SSID));
