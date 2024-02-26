@@ -729,8 +729,8 @@ module_param(tpoweron_scale, uint, 0644);
 #ifdef SHOW_LOGTRACE
 #ifdef DHD_LINUX_STD_FW_API
 static char *logstrs_path = "logstrs.bin";
-char *st_str_file_path = "rtecdc.bin";
-static char *map_file_path = "rtecdc.map";
+char *st_str_file_path = DHD_FW_NAME;
+static char *map_file_path = DHD_MAP_NAME;
 static char *rom_st_str_file_path = "roml.bin";
 static char *rom_map_file_path = "roml.map";
 #else
@@ -8112,7 +8112,7 @@ dhd_lookup_map(osl_t *osh, char *fname, uint32 pc, char *pc_fn,
 #ifdef DHD_LINUX_STD_FW_API
 	err = dhd_os_get_img_fwreq(&fw, fname);
 	if (err < 0) {
-		DHD_ERROR(("dhd_os_get_img(Request Firmware API) error : %d\n",
+		DHD_INFO(("dhd_os_get_img(Request Firmware API) is not supported: %d\n",
 			err));
 		goto fail;
 	}
@@ -8317,7 +8317,7 @@ dhd_init_logstrs_array(osl_t *osh, dhd_event_log_t *temp)
 
 	error = dhd_os_get_img_fwreq(&fw, logstrs_path);
 	if (error < 0) {
-		DHD_ERROR(("dhd_os_get_img(Request Firmware API) error : %d\n",
+		DHD_INFO(("dhd_os_get_img(Request Firmware API) file is not supported : %d\n",
 			error));
 		goto fail;
 	}
@@ -8380,7 +8380,7 @@ dhd_read_map(osl_t *osh, char *fname, uint32 *ramstart, uint32 *rodata_start,
 
 	err = dhd_os_get_img_fwreq(&fw, fname);
 	if (err < 0) {
-		DHD_ERROR(("dhd_os_get_img(Request Firmware API) error : %d\n",
+		DHD_INFO(("dhd_os_get_img(Request Firmware API) file is not supported : %d\n",
 			err));
 		goto fail;
 	}
@@ -8412,7 +8412,7 @@ dhd_init_static_strs_array(osl_t *osh, dhd_event_log_t *temp, char *str_file, ch
 
 	error = dhd_read_map(osh, map_file, &ramstart, &rodata_start, &rodata_end);
 	if (error != BCME_OK) {
-		DHD_ERROR(("readmap Error!! \n"));
+		DHD_INFO(("No readmap executed. Skip event log parsing.\n"));
 		/* don't do event log parsing in actual case */
 		if (strstr(str_file, ram_file_str) != NULL) {
 			temp->raw_sstr = NULL;
@@ -8448,7 +8448,7 @@ dhd_init_static_strs_array(osl_t *osh, dhd_event_log_t *temp, char *str_file, ch
 
 	error = dhd_os_get_img_fwreq(&fw, str_file);
 	if (error < 0 || (fw == NULL) || (fw->size < logfilebase)) {
-		DHD_ERROR(("dhd_os_get_img(Request Firmware API) error : %d\n",
+		DHD_INFO(("dhd_os_get_img(Request Firmware API) file is not supported : %d\n",
 			error));
 		goto fail;
 	}
@@ -8636,7 +8636,7 @@ dhd_init_static_strs_array(osl_t *osh, dhd_event_log_t *temp, char *str_file, ch
 
 	error = dhd_read_map(osh, map_file, &ramstart, &rodata_start, &rodata_end);
 	if (error != BCME_OK) {
-		DHD_ERROR(("readmap Error!! \n"));
+		DHD_INFO(("No readmap executed. Skip event log parsing.\n"));
 		/* don't do event log parsing in actual case */
 		if (strstr(str_file, ram_file_str) != NULL) {
 			temp->raw_sstr = NULL;
@@ -14707,7 +14707,7 @@ dhd_os_get_img_fwreq(const struct firmware **fw, char *file_path)
 
 	ret = request_firmware(fw, file_path, dhd_bus_to_dev(g_dhd_pub->bus));
 	if (ret < 0) {
-		DHD_ERROR(("%s: request_firmware err: %d\n", __FUNCTION__, ret));
+		DHD_INFO(("%s: request_firmware ret: %d\n", __FUNCTION__, ret));
 		/* convert to BCME_NOTFOUND error for error handling */
 		ret = BCME_NOTFOUND;
 	}
@@ -20621,7 +20621,7 @@ int dhd_read_from_file(dhd_pub_t *dhd)
 #ifdef DHD_LINUX_STD_FW_API
 	ret = dhd_os_get_img_fwreq(&fw, filepath);
 	if (ret < 0) {
-		DHD_ERROR(("dhd_os_get_img_fwreq(%s) error : %d\n",
+		DHD_INFO(("dhd_os_get_img_fwreq(%s) ret : %d\n",
 			filepath, ret));
 		goto exit;
 	}

@@ -1199,7 +1199,7 @@ dhd_preinit_config(dhd_pub_t *dhd, int ifidx, char * config_file_path)
 #ifdef DHD_LINUX_STD_FW_API
 	ret = dhd_os_get_img_fwreq(&fw, config_file_path);
 	if (ret < 0) {
-		DHD_ERROR(("Request Firmware API Error %d\n",
+		DHD_INFO(("Request Firmware API: ret %d\n",
 			ret));
 		ret = -2;
 		goto err;
