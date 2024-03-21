@@ -6597,7 +6597,7 @@ dhd_stop(struct net_device *net)
 		dhd_event_logtrace_flush_queue(&dhd->pub);
 		if (dhd->dhd_state & DHD_ATTACH_LOGTRACE_INIT) {
 			if (dhd->event_data.fmts) {
-				MFREE(dhd->pub.osh, dhd->event_data.fmts,
+				KVMFREE(dhd->pub.osh, dhd->event_data.fmts,
 					dhd->event_data.fmts_size);
 			}
 			if (dhd->event_data.raw_fmts) {
@@ -8357,7 +8357,7 @@ fail:
 		KVMFREE(osh, raw_fmts, logstrs_size);
 	}
 	if (temp->fmts != NULL) {
-		MFREE(osh, temp->fmts, temp->num_fmts * sizeof(char *));
+		KVMFREE(osh, temp->fmts, temp->num_fmts * sizeof(char *));
 	}
 
 	temp->fmts = NULL;
@@ -8562,7 +8562,7 @@ dhd_init_logstrs_array(osl_t *osh, dhd_event_log_t *temp)
 		KVMFREE(osh, raw_fmts, logstrs_size);
 	}
 	if (temp->fmts != NULL) {
-		MFREE(osh, temp->fmts, temp->num_fmts * sizeof(char *));
+		KVMFREE(osh, temp->fmts, temp->num_fmts * sizeof(char *));
 	}
 
 	fail1:
@@ -13753,7 +13753,7 @@ void dhd_detach(dhd_pub_t *dhdp)
 
 	if (dhd->dhd_state & DHD_ATTACH_LOGTRACE_INIT) {
 		if (dhd->event_data.fmts) {
-			MFREE(dhd->pub.osh, dhd->event_data.fmts,
+			KVMFREE(dhd->pub.osh, dhd->event_data.fmts,
 					dhd->event_data.fmts_size);
 		}
 		if (dhd->event_data.raw_fmts) {

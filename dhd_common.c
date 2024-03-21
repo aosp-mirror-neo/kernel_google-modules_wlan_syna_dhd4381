@@ -9357,7 +9357,7 @@ error:
 		if (event_log->fmts != NULL) {
 			fmts = event_log->fmts;	/* reuse existing malloced fmts */
 		} else {
-			fmts = MALLOC(osh, num_fmts  * sizeof(char *));
+			fmts = KVMALLOCZ(osh, num_fmts  * sizeof(char *));
 		}
 	}
 	if (fmts == NULL) {
