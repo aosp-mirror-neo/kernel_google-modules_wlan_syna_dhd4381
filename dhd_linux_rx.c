@@ -916,23 +916,6 @@ dhd_rx_frame(dhd_pub_t *dhdp, int ifidx, void *pktbuf, int numpkt, uint8 chan)
 					wcp->rx_mcast++;
 					if (ntoh16(skb->protocol) == ETHER_TYPE_IPV6) {
 					    wcp->rx_multi_ipv6++;
-					    if ((skb->len > ETHER_ICMP6_HEADER) &&
-					        (dump_data[ETHER_ICMP6_HEADER] == IPPROTO_ICMPV6)) {
-					        wcp->rx_icmpv6++;
-					        if (skb->len > ETHER_ICMPV6_TYPE) {
-					            switch (dump_data[ETHER_ICMPV6_TYPE]) {
-					            case NDISC_ROUTER_ADVERTISEMENT:
-					                wcp->rx_icmpv6_ra++;
-					                break;
-					            case NDISC_NEIGHBOUR_ADVERTISEMENT:
-					                wcp->rx_icmpv6_na++;
-					                break;
-					            case NDISC_NEIGHBOUR_SOLICITATION:
-					                wcp->rx_icmpv6_ns++;
-					                break;
-					            }
-					        }
-					    }
 					} else if (dump_data[2] == 0x5E) {
 						wcp->rx_multi_ipv4++;
 					} else {
@@ -940,6 +923,23 @@ dhd_rx_frame(dhd_pub_t *dhdp, int ifidx, void *pktbuf, int numpkt, uint8 chan)
 					}
 				} else { /* Unicast */
 					wcp->rx_ucast++;
+				}
+				if ((skb->len > ETHER_ICMP6_HEADER) &&
+					(dump_data[ETHER_ICMP6_HEADER] == IPPROTO_ICMPV6)) {
+					wcp->rx_icmpv6++;
+					if (skb->len > ETHER_ICMPV6_TYPE) {
+						switch (dump_data[ETHER_ICMPV6_TYPE]) {
+						case NDISC_ROUTER_ADVERTISEMENT:
+							wcp->rx_icmpv6_ra++;
+							break;
+						case NDISC_NEIGHBOUR_ADVERTISEMENT:
+							wcp->rx_icmpv6_na++;
+							break;
+						case NDISC_NEIGHBOUR_SOLICITATION:
+							wcp->rx_icmpv6_ns++;
+							break;
+						}
+					}
 				}
 #undef ETHER_ICMP6_HEADER
 #undef ETHER_IPV6_SADDR
