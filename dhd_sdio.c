@@ -10612,21 +10612,16 @@ dhd_bus_devreset(dhd_pub_t *dhdp, uint8 flag)
 	int bcmerror = 0;
 	dhd_bus_t *bus;
 	unsigned long flags;
-
+	int val = 0;
+	uint8 devctl = 0;
+	int err = 0;
 	bus = dhdp->bus;
 
 	if (flag == TRUE) {
 		if (!bus->dhd->dongle_reset) {
 			DHD_ERROR(("%s: == Power OFF ==\n", __FUNCTION__));
+			/* Clear WL_REG_ON interrupt */
 			bcmsdh_reg_write(bus->sdh, 0x18010e94, 4, 0x4);
-			DHD_ERROR(("%s: clear chip wl_reg_on interrupt\n", __FUNCTION__));
-#ifdef DHD_SI_WD_RESET
-			if (CHIPID(bus->sih->chip) == BCM4381_CHIP_GRPID) {
-				DHD_ERROR(("%s: RESET PMU status\n", __FUNCTION__));
-				bcmsdh_reg_write(bus->sdh, 0x18012618, 4, 0x64fffff);
-				OSL_DELAY(100);
-			}
-#endif
 			dhdsdio_advertise_bus_cleanup(bus->dhd);
 			dhd_os_sdlock(dhdp);
 			dhd_os_wd_timer(dhdp, 0);
@@ -10638,6 +10633,20 @@ dhd_bus_devreset(dhd_pub_t *dhdp, uint8 flag)
 			/* Stop the bus, disable F2 */
 			dhd_bus_stop(bus, FALSE);
 
+			/* Remove ARM PLL clock request */
+			bcmsdh_reg_write(bus->sdh, 0x180301e0, 4, 0);
+			OSL_DELAY(50);
+			val = bcmsdh_reg_read(bus->sdh, 0x1801261c,4);
+			/* Clear bit 27 and 28 of max_res_mask */
+			val &= ~(1<<27);
+			val &= ~(1<<28);
+			bcmsdh_reg_write(bus->sdh, 0x1801261c, 4, val);
+			OSL_DELAY(100 * 1000);
+			/* SDIO pad isolation */
+			devctl = bcmsdh_cfg_read(bus->sdh, SDIO_FUNC_1, SBSDIO_DEVICE_CTL, &err);
+			devctl |= SBSDIO_DEVCTL_PADS_ISO;
+			bcmsdh_cfg_write(bus->sdh, SDIO_FUNC_1, SBSDIO_DEVICE_CTL, devctl, NULL);   /* disable d0-d3 pin */
+
 #if defined(OOB_INTR_ONLY) || defined(BCMSPI_ANDROID)
 			/* Clean up any pending IRQ */
 			dhd_enable_oob_intr(bus, FALSE);
@@ -10646,11 +10655,7 @@ dhd_bus_devreset(dhd_pub_t *dhdp, uint8 flag)
 #endif /* defined(OOB_INTR_ONLY) || defined(BCMSPI_ANDROID) */
 
 			/* Clean tx/rx buffer pointers, detach from the dongle */
-#ifdef DHD_SI_WD_RESET
-			dhdsdio_release_dongle(bus, bus->dhd->osh, FALSE, TRUE);
-#else
 			dhdsdio_release_dongle(bus, bus->dhd->osh, TRUE, TRUE);
-#endif
 
 			bus->dhd->dongle_reset = TRUE;
 			DHD_ERROR(("%s: making dhdpub up FALSE\n", __FUNCTION__));
