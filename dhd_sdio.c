@@ -10618,6 +10618,8 @@ dhd_bus_devreset(dhd_pub_t *dhdp, uint8 flag)
 	if (flag == TRUE) {
 		if (!bus->dhd->dongle_reset) {
 			DHD_ERROR(("%s: == Power OFF ==\n", __FUNCTION__));
+			bcmsdh_reg_write(bus->sdh, 0x18010e94, 4, 0x4);
+			DHD_ERROR(("%s: clear chip wl_reg_on interrupt\n", __FUNCTION__));
 #ifdef DHD_SI_WD_RESET
 			if (CHIPID(bus->sih->chip) == BCM4381_CHIP_GRPID) {
 				DHD_ERROR(("%s: RESET PMU status\n", __FUNCTION__));
