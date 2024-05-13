@@ -2241,7 +2241,16 @@ int wl_android_wifi_on(struct net_device *dev)
 				}
 			}
 #endif /* WBRC */
-			dhd_net_wifi_platform_set_power(dev, TRUE, WIFI_TURNON_DELAY);
+			if (retry < POWERUP_MAX_RETRY) {
+				unsigned long delay_extend =
+					(POWERUP_MAX_RETRY - retry + 1) * WIFI_TURNON_DELAY;
+				/* Toggle WL_REG_ON and extend delay for test */
+				dhd_net_wifi_platform_set_power(dev, TRUE, delay_extend);
+				dhd_net_wifi_platform_set_power(dev, FALSE, delay_extend);
+				dhd_net_wifi_platform_set_power(dev, TRUE, delay_extend);
+			} else {
+				dhd_net_wifi_platform_set_power(dev, TRUE, WIFI_TURNON_DELAY);
+			}
 #ifdef BCMSDIO
 			ret = dhd_net_bus_resume(dev, 0);
 #endif /* BCMSDIO */

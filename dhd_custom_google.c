@@ -592,7 +592,7 @@ dhd_wlan_power(int onoff)
 			return -EIO;
 		}
 		if (gpio_get_value(wlan_reg_on)) {
-			DHD_INFO(("WL_REG_ON on-step-2 : [%d]\n",
+			DHD_ERROR(("WL_REG_ON on-step-2 : [%d]\n",
 				gpio_get_value(wlan_reg_on)));
 		} else {
 			DHD_ERROR(("[%s] gpio value is 0. We need reinit.\n", __func__));
@@ -607,7 +607,7 @@ dhd_wlan_power(int onoff)
 			return -EIO;
 		}
 		if (gpio_get_value(wlan_reg_on)) {
-			DHD_INFO(("WL_REG_ON on-step-2 : [%d]\n",
+			DHD_ERROR(("WL_REG_ON on-step-2 : [%d]\n",
 				gpio_get_value(wlan_reg_on)));
 		}
 	}
