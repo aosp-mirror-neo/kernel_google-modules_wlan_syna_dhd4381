@@ -1909,11 +1909,11 @@ fail:
 		MFREE(dhdp->osh, tx_pkts, alloc_len);
 	}
 	if (tx_report) {
+		tx_report->tx_pkts = NULL;
 		alloc_len = sizeof(*tx_report);
 		MFREE(dhdp->osh, tx_report, alloc_len);
 	}
 	dhdp->dbg->pkt_mon.tx_report = NULL;
-	dhdp->dbg->pkt_mon.tx_report->tx_pkts = NULL;
 	dhdp->dbg->pkt_mon.tx_pkt_mon = NULL;
 	dhdp->dbg->pkt_mon.tx_status_mon = NULL;
 	dhdp->dbg->pkt_mon.tx_pkt_state = PKT_MON_DETACHED;
@@ -1925,11 +1925,11 @@ fail:
 		MFREE(dhdp->osh, rx_pkts, alloc_len);
 	}
 	if (rx_report) {
+		rx_report->rx_pkts = NULL;
 		alloc_len = sizeof(*rx_report);
 		MFREE(dhdp->osh, rx_report, alloc_len);
 	}
 	dhdp->dbg->pkt_mon.rx_report = NULL;
-	dhdp->dbg->pkt_mon.rx_report->rx_pkts = NULL;
 	dhdp->dbg->pkt_mon.rx_pkt_mon = NULL;
 	dhdp->dbg->pkt_mon.rx_pkt_state = PKT_MON_DETACHED;
 
@@ -1939,10 +1939,37 @@ fail:
 }
 
 int
+dhd_dbg_free_pkts(dhd_pub_t *dhdp)
+{
+	dhd_dbg_tx_report_t *tx_report = NULL;
+	dhd_dbg_rx_report_t *rx_report = NULL;
+	unsigned long flags;
+
+	DHD_PKT_MON_LOCK(dhdp->dbg->pkts_lock, flags);
+	tx_report = dhdp->dbg->pkt_mon.tx_report;
+	rx_report = dhdp->dbg->pkt_mon.rx_report;
+	if (!tx_report || !rx_report) {
+		DHD_PKT_MON(("%s(): tx_report=%p, rx_report=%p\n",
+			__FUNCTION__, tx_report, rx_report));
+		DHD_PKT_MON_UNLOCK(dhdp->dbg->pkts_lock, flags);
+		return -EINVAL;
+	}
+
+	__dhd_dbg_free_tx_pkts(dhdp, tx_report->tx_pkts, tx_report->pkt_pos);
+	__dhd_dbg_free_rx_pkts(dhdp, rx_report->rx_pkts, rx_report->pkt_pos);
+
+	/* reset array position */
+	tx_report->pkt_pos = 0;
+	tx_report->status_pos = 0;
+	rx_report->pkt_pos = 0;
+	DHD_PKT_MON_UNLOCK(dhdp->dbg->pkts_lock, flags);
+
+	return BCME_OK;
+}
+
+int
 dhd_dbg_start_pkt_monitor(dhd_pub_t *dhdp)
 {
-	dhd_dbg_tx_report_t *tx_report;
-	dhd_dbg_rx_report_t *rx_report;
 	dhd_dbg_pkt_mon_state_t tx_pkt_state;
 	dhd_dbg_pkt_mon_state_t tx_status_state;
 	dhd_dbg_pkt_mon_state_t rx_pkt_state;
@@ -1982,32 +2009,27 @@ dhd_dbg_start_pkt_monitor(dhd_pub_t *dhdp)
 	dhdp->dbg->pkt_mon.tx_pkt_state = PKT_MON_STARTING;
 	dhdp->dbg->pkt_mon.tx_status_state = PKT_MON_STARTING;
 	dhdp->dbg->pkt_mon.rx_pkt_state = PKT_MON_STARTING;
+	DHD_PKT_MON_UNLOCK(dhdp->dbg->pkt_mon_lock, flags);
 
-	tx_report = dhdp->dbg->pkt_mon.tx_report;
-	rx_report = dhdp->dbg->pkt_mon.rx_report;
-	if (!tx_report || !rx_report) {
-		DHD_PKT_MON(("%s(): tx_report=%p, rx_report=%p\n",
-			__FUNCTION__, tx_report, rx_report));
-		DHD_PKT_MON_UNLOCK(dhdp->dbg->pkt_mon_lock, flags);
-		return -EINVAL;
-	}
+	/* free packets */
+	dhd_dbg_free_pkts(dhdp);
 
+	DHD_PKT_MON_LOCK(dhdp->dbg->pkt_mon_lock, flags);
 	tx_pkt_state = dhdp->dbg->pkt_mon.tx_pkt_state;
 	tx_status_state = dhdp->dbg->pkt_mon.tx_status_state;
 	rx_pkt_state = dhdp->dbg->pkt_mon.rx_pkt_state;
 
-	/* Safe to free packets as state pkt_state is STARTING */
-	__dhd_dbg_free_tx_pkts(dhdp, tx_report->tx_pkts, tx_report->pkt_pos);
+	if (PKT_MON_DETACHED(tx_pkt_state) || PKT_MON_DETACHED(tx_status_state) ||
+			PKT_MON_DETACHED(rx_pkt_state)) {
+		DHD_PKT_MON(("%s(): packet monitor is detached, "
+			"tx_pkt_state=%d, tx_status_state=%d, rx_pkt_state=%d\n",
+			__FUNCTION__, tx_pkt_state, tx_status_state, rx_pkt_state));
+		DHD_PKT_MON_UNLOCK(dhdp->dbg->pkt_mon_lock, flags);
+		return -EINVAL;
+	}
 
-	__dhd_dbg_free_rx_pkts(dhdp, rx_report->rx_pkts, rx_report->pkt_pos);
-
-	/* reset array postion */
-	tx_report->pkt_pos = 0;
-	tx_report->status_pos = 0;
 	dhdp->dbg->pkt_mon.tx_pkt_state = PKT_MON_STARTED;
 	dhdp->dbg->pkt_mon.tx_status_state = PKT_MON_STARTED;
-
-	rx_report->pkt_pos = 0;
 	dhdp->dbg->pkt_mon.rx_pkt_state = PKT_MON_STARTED;
 	DHD_PKT_MON_UNLOCK(dhdp->dbg->pkt_mon_lock, flags);
 
@@ -2327,6 +2349,14 @@ dhd_dbg_monitor_get_tx_pkts(dhd_pub_t *dhdp, void __user *user_buf,
 		DHD_PKT_MON_UNLOCK(dhdp->dbg->pkt_mon_lock, flags);
 		return -EINVAL;
 	}
+	if (PKT_MON_STARTING(tx_pkt_state) ||
+			PKT_MON_STARTING(tx_status_state)) {
+		DHD_PKT_MON(("%s(): packet monitor is starting, "
+			"tx_pkt_state=%d, tx_status_state=%d\n", __FUNCTION__,
+			tx_pkt_state, tx_status_state));
+		DHD_PKT_MON_UNLOCK(dhdp->dbg->pkt_mon_lock, flags);
+		return -EINVAL;
+	}
 
 	count = 0;
 	tx_report = dhdp->dbg->pkt_mon.tx_report;
@@ -2456,7 +2486,13 @@ dhd_dbg_monitor_get_rx_pkts(dhd_pub_t *dhdp, void __user *user_buf,
 	DHD_PKT_MON_LOCK(dhdp->dbg->pkt_mon_lock, flags);
 	rx_pkt_state = dhdp->dbg->pkt_mon.rx_pkt_state;
 	if (!PKT_MON_ATTACHED(rx_pkt_state)) {
-		DHD_PKT_MON(("%s(): packet fetch is not allowed , "
+		DHD_PKT_MON(("%s(): packet fetch is not allowed, "
+			"rx_pkt_state=%d\n", __FUNCTION__, rx_pkt_state));
+		DHD_PKT_MON_UNLOCK(dhdp->dbg->pkt_mon_lock, flags);
+		return -EINVAL;
+	}
+	if (PKT_MON_STARTING(rx_pkt_state)) {
+		DHD_PKT_MON(("%s(): packet monitor is starting, "
 			"rx_pkt_state=%d\n", __FUNCTION__, rx_pkt_state));
 		DHD_PKT_MON_UNLOCK(dhdp->dbg->pkt_mon_lock, flags);
 		return -EINVAL;
@@ -2579,16 +2615,21 @@ dhd_dbg_detach_pkt_monitor(dhd_pub_t *dhdp)
 		return -EINVAL;
 	}
 
-	tx_report = dhdp->dbg->pkt_mon.tx_report;
-	rx_report = dhdp->dbg->pkt_mon.rx_report;
-
-	/* free and de-initalize tx packet monitoring */
 	dhdp->dbg->pkt_mon.tx_pkt_state = PKT_MON_DETACHED;
 	dhdp->dbg->pkt_mon.tx_status_state = PKT_MON_DETACHED;
+	dhdp->dbg->pkt_mon.rx_pkt_state = PKT_MON_DETACHED;
+	DHD_PKT_MON_UNLOCK(dhdp->dbg->pkt_mon_lock, flags);
+
+	/* free packets */
+	dhd_dbg_free_pkts(dhdp);
+
+	/* de-initialize tx packet monitoring */
+	DHD_PKT_MON_LOCK(dhdp->dbg->pkt_mon_lock, flags);
+
+	tx_report = dhdp->dbg->pkt_mon.tx_report;
+	rx_report = dhdp->dbg->pkt_mon.rx_report;
 	if (tx_report) {
 		if (tx_report->tx_pkts) {
-			__dhd_dbg_free_tx_pkts(dhdp, tx_report->tx_pkts,
-				tx_report->pkt_pos);
 			MFREE(dhdp->osh, tx_report->tx_pkts,
 				(sizeof(*tx_report->tx_pkts) * MAX_FATE_LOG_LEN));
 			dhdp->dbg->pkt_mon.tx_report->tx_pkts = NULL;
@@ -2599,12 +2640,8 @@ dhd_dbg_detach_pkt_monitor(dhd_pub_t *dhdp)
 	dhdp->dbg->pkt_mon.tx_pkt_mon = NULL;
 	dhdp->dbg->pkt_mon.tx_status_mon = NULL;
 
-	/* free and de-initalize rx packet monitoring */
-	dhdp->dbg->pkt_mon.rx_pkt_state = PKT_MON_DETACHED;
 	if (rx_report) {
 		if (rx_report->rx_pkts) {
-			__dhd_dbg_free_rx_pkts(dhdp, rx_report->rx_pkts,
-				rx_report->pkt_pos);
 			MFREE(dhdp->osh, rx_report->rx_pkts,
 				(sizeof(*rx_report->rx_pkts) * MAX_FATE_LOG_LEN));
 			dhdp->dbg->pkt_mon.rx_report->rx_pkts = NULL;
