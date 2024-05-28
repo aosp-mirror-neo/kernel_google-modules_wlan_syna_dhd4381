@@ -700,6 +700,7 @@ typedef struct dhd_dbg {
 	void *private;          /* os private_data */
 	dhd_dbg_pkt_mon_t pkt_mon;
 	void *pkt_mon_lock; /* spin lock for packet monitoring */
+	void *pkts_lock; /* spin lock for packets */
 	dbg_pullreq_t pullreq;
 	dbg_urgent_noti_t urgent_notifier;
 } dhd_dbg_t;
@@ -708,6 +709,7 @@ typedef struct dhd_dbg {
 		(((state) > PKT_MON_INVALID) && ((state) < PKT_MON_DETACHED))
 #define PKT_MON_DETACHED(state) \
 		(((state) == PKT_MON_INVALID) || ((state) == PKT_MON_DETACHED))
+#define PKT_MON_STARTING(state) ((state) == PKT_MON_STARTING)
 #define PKT_MON_STARTED(state) ((state) == PKT_MON_STARTED)
 #define PKT_MON_STOPPED(state) ((state) == PKT_MON_STOPPED)
 #define PKT_MON_NOT_OPERATIONAL(state) \
