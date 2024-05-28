@@ -6031,7 +6031,7 @@ int wl_set_ap_beacon_rate(struct net_device *dev, int val, char *ifname)
 
 	/* Host delivers target rate in the unit of 500kbps */
 	/* To make it to 1mbps unit, atof should be implemented for 5.5mbps basic rate */
-	for (i = 0; i < rs.count && i < WL_NUMRATES; i++)
+	for (i = 0; i < rs.count && i < WL_MAXRATES_IN_SET; i++)
 		if (rs.rates[i] & WLC_RATE_FLAG)
 			if ((rs.rates[i] & RATE_MASK) == val)
 				break;
@@ -6089,7 +6089,7 @@ wl_get_ap_basic_rate(struct net_device *dev, char* command, char *ifname, int to
 	}
 
 	/* Delivers basic rate in the unit of 500kbps to host */
-	for (i = 0; i < rs.count && i < WL_NUMRATES; i++)
+	for (i = 0; i < rs.count && i < WL_MAXRATES_IN_SET; i++)
 		if (rs.rates[i] & WLC_RATE_FLAG)
 			bytes_written += snprintf(command + bytes_written, total_len,
 							"%d ", rs.rates[i] & RATE_MASK);
