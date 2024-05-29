@@ -3683,7 +3683,6 @@ wl_cfgnan_delayed_disable(struct work_struct *work)
 
 	cfg = nancfg->cfg;
 
-	rtnl_lock();
 	if (nancfg->nan_enable == true) {
 		wl_cfgnan_disable(cfg);
 		ndev = bcmcfg_to_prmry_ndev(cfg);
@@ -3692,7 +3691,6 @@ wl_cfgnan_delayed_disable(struct work_struct *work)
 		WL_INFORM_MEM(("nan is in disabled state\n"));
 	}
 	DHD_NAN_WAKE_UNLOCK(cfg->pub);
-	rtnl_unlock();
 
 	return;
 }
