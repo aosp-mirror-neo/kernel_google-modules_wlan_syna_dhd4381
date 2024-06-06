@@ -11653,7 +11653,7 @@ static void wl_cfg80211_regd_check_special_country_code(char *country_code)
 	}
 }
 
-static int wl_cfg80211_regd_update(struct bcm_cfg80211 *cfg, char *ccode, bool user_trigger)
+static int wl_cfg80211_regd_update(struct bcm_cfg80211 *cfg, char *ccode)
 {
 	int err = BCME_OK;
 
@@ -11708,7 +11708,7 @@ static int wl_cfg80211_regd_update(struct bcm_cfg80211 *cfg, char *ccode, bool u
 		}
 		if (wiphy) {
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 0, 0))
-			if (rtnl_is_locked() && user_trigger) {
+			if (rtnl_is_locked()) {
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0))
 				wiphy_lock(wiphy);
 				regulatory_set_wiphy_regd_sync(wiphy, regd_copy);
@@ -11743,7 +11743,7 @@ static int wl_cfg80211_regd_update(struct bcm_cfg80211 *cfg, char *ccode, bool u
 	return err;
 }
 #else /* EXT_REGD_INFO */
-static void wl_notify_regd(struct wiphy *wiphy, char *country_code, bool user_trigger)
+static void wl_notify_regd(struct wiphy *wiphy, char *country_code)
 {
 	struct ieee80211_regdomain *regd_copy = NULL;
 	int regd_len;
@@ -11772,7 +11772,7 @@ static void wl_notify_regd(struct wiphy *wiphy, char *country_code, bool user_tr
 	}
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 0, 0))
-	if (rtnl_is_locked() && user_trigger) {
+	if (rtnl_is_locked()) {
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0))
 		wiphy_lock(wiphy);
 		regulatory_set_wiphy_regd_sync(wiphy, regd_copy);
@@ -11878,12 +11878,12 @@ wl_cfg80211_set_country_code(struct net_device *net, char *country_code,
 	 * list
 	 */
 #ifdef EXT_REGD_INFO
-	ret = wl_cfg80211_regd_update(cfg, country_code, user_enforced);
+	ret = wl_cfg80211_regd_update(cfg, country_code);
 #else
 	if (!IS_REGDOM_SELF_MANAGED(wiphy)) {
 		regulatory_hint(wiphy, country_code);
 	} else {
-		wl_notify_regd(wiphy, country_code, user_enforced);
+		wl_notify_regd(wiphy, country_code);
 	}
 #endif /* EXT_REGD_INFO */
 
@@ -12323,7 +12323,7 @@ void wl_config_custom_regulatory(struct wiphy *wiphy)
 #ifdef EXT_REGD_INFO
 	wiphy_apply_custom_regulatory(wiphy, &const_regdom_default);
 #else
-	wl_notify_regd(wiphy, NULL, false);
+	wl_notify_regd(wiphy, NULL);
 #endif /* EXT_REGD_INFO */
 	WL_DBG(("apply custom regulatory\n"));
 #endif /* WL_SELF_MANAGED_REGDOM && KERNEL >= 4.0 */
@@ -12590,7 +12590,7 @@ static s32 wl_setup_wiphy(struct wireless_dev *wdev, struct device *sdiofunc_dev
 	 */
 	if (IS_REGDOM_SELF_MANAGED(wdev->wiphy)) {
 		rtnl_lock();
-		wl_notify_regd(wdev->wiphy, NULL, false);
+		wl_notify_regd(wdev->wiphy, NULL);
 		rtnl_unlock();
 	}
 #endif /* EXT_REGD_INFO */
@@ -16456,7 +16456,7 @@ wl_cfg80211_ccode_evt_handler(struct bcm_cfg80211 *cfg, bcm_struct_cfgdev *cfgde
 #ifdef EXT_REGD_INFO
 	strlcpy(cfg->country, country_str, WLC_CNTRY_BUF_SZ);
 
-	wl_cfg80211_regd_update(cfg, country_str, false);
+	wl_cfg80211_regd_update(cfg, country_str);
 #else
 	if (!IS_REGDOM_SELF_MANAGED(wiphy)) {
 		err = regulatory_hint(wiphy, country_str);
@@ -16466,7 +16466,7 @@ wl_cfg80211_ccode_evt_handler(struct bcm_cfg80211 *cfg, bcm_struct_cfgdev *cfgde
 		}
 		WL_DBG_MEM(("regulatory hint notified for ccode change\n"));
 	} else {
-		wl_notify_regd(wiphy, country_str, false);
+		wl_notify_regd(wiphy, country_str);
 	}
 #endif /* EXT_REGD_INFO */
 
@@ -19442,7 +19442,7 @@ static s32 __wl_update_wiphybands(struct bcm_cfg80211 *cfg, bool notify)
 			wiphy_apply_custom_regulatory(wiphy, global_regd_self);
 #endif /* LINUX_VERSION_CODE >= KERNEL_VERSION(4, 0, 0) */
 #else
-			wl_notify_regd(wiphy, NULL, true);
+			wl_notify_regd(wiphy, NULL);
 #endif /* EXT_REGD_INFO */
 		}
 #endif /* WL_SELF_MANAGED_REGDOM */
@@ -20303,7 +20303,7 @@ s32 wl_cfg80211_up(struct net_device *net)
 	}
 	if (strncmp(cfg->country, cur_cspec.ccode, WL_CCODE_LEN)) {
 		strncpy(cfg->country, cur_cspec.ccode, WLC_CNTRY_BUF_SZ);
-		wl_cfg80211_regd_update(cfg, cur_cspec.ccode, true);
+		wl_cfg80211_regd_update(cfg, cur_cspec.ccode);
 	}
 #endif /* EXT_REGD_INFO */
 
