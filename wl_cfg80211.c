@@ -11708,17 +11708,7 @@ static int wl_cfg80211_regd_update(struct bcm_cfg80211 *cfg, char *ccode)
 		}
 		if (wiphy) {
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 0, 0))
-			if (rtnl_is_locked()) {
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0))
-				wiphy_lock(wiphy);
-				regulatory_set_wiphy_regd_sync(wiphy, regd_copy);
-				wiphy_unlock(wiphy);
-#else
-				regulatory_set_wiphy_regd_sync_rtnl(wiphy, regd_copy);
-#endif /* LINUX_VERSION >= 5.12.0 */
-			} else {
-				regulatory_set_wiphy_regd(wiphy, regd_copy);
-			}
+			regulatory_set_wiphy_regd(wiphy, regd_copy);
 #else
 			/* for 3.10 */
 			wiphy_apply_custom_regulatory(wiphy, regd_copy);
