@@ -3152,7 +3152,7 @@ dhd_bus_rxctl(struct dhd_bus *bus, uchar *msg, uint msglen)
 #endif /* WL_CFGVENDOR_SEND_ALERT_EVENT */
 #ifdef DHD_FW_COREDUMP
 		/* collect socram dump */
-		if (bus->dhd->memdump_enabled) {
+		if (bus->dhd->memdump_enabled && !bus->dhd->dongle_trap_occured) {
 			bus->dhd->memdump_type = DUMP_TYPE_RESUMED_ON_TIMEOUT_RX;
 			dhd_bus_mem_dump(bus->dhd);
 		}
