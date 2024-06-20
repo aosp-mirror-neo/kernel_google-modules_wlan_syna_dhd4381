@@ -13947,8 +13947,11 @@ wl_cfgvendor_simple_hang_event(struct net_device *dev, u16 reason)
 #ifdef DHD_COREDUMP
 	dhd = (dhd_pub_t *)(cfg->pub);
 
-	WL_ERR(("hang reason: %s\n", dhd->memdump_str));
+	WL_ERR(("hang reason: %s, hang pending: %d\n", dhd->memdump_str, dhd->hang_was_pending));
 	nla_put(msg, DEBUG_ATTRIBUTE_HANG_REASON, DHD_MEMDUMP_LONGSTR_LEN, dhd->memdump_str);
+	if (reason == WLAN_NOTIFY_SIGNATURE) {
+		nla_put_u32(msg, DEBUG_ATTRIBUTE_HANG_PENDING, dhd->hang_was_pending);
+	}
 #endif
 
 	CFG80211_VENDOR_EVENT(msg, kflags);
