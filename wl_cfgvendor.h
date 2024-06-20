@@ -38,6 +38,7 @@
 #define VENDOR_DATA_OVERHEAD               (NLA_HDRLEN)
 #define ETHERTYPE_IP            0x0800          /* IP */
 #define ETHERTYPE_IPV6          0x86dd          /* IP protocol version 6 */
+#define WLAN_NOTIFY_SIGNATURE   0xfffe
 
 enum brcm_vendor_attr {
 	BRCM_ATTR_DRIVER_CMD		= 0,
@@ -511,6 +512,7 @@ enum debug_attributes {
 	DEBUG_ATTRIBUTE_HANG_REASON		= 19,
 	DEBUG_ATTRIBUTE_BUF_RING_NUM		= 20,
 	DEBUG_ATTRIBUTE_BUF_RING_MAP		= 21,
+	DEBUG_ATTRIBUTE_HANG_PENDING		= 22,
 	/* Add new attributes just above this */
 	DEBUG_ATTRIBUTE_MAX
 };

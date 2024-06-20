@@ -103,6 +103,7 @@
 #if defined(WL_CFG80211)
 #include <wl_cfg80211.h>
 #include <wl_cfgvif.h>
+#include <wl_cfgvendor.h>
 #endif	/* WL_CFG80211 */
 #ifdef PNO_SUPPORT
 #include <dhd_pno.h>
@@ -18585,6 +18586,9 @@ dhd_mem_dump(void *handle, void *event_info, u8 event)
 	char pc_fn[DHD_FUNC_STR_LEN] = "\0";
 	char lr_fn[DHD_FUNC_STR_LEN] = "\0";
 	trap_t *tr;
+#if defined(WL_CFG80211)
+	struct net_device *dev;
+#endif /* WL_CFG80211 */
 #endif /* DHD_COREDUMP */
 	uint32 memdump_type;
 
@@ -18728,6 +18732,17 @@ dhd_mem_dump(void *handle, void *event_info, u8 event)
 			__FUNCTION__));
 	} else {
 		DHD_ERROR(("%s: writing SoC_RAM dump\n", __FUNCTION__));
+#if defined(WL_CFG80211)
+		/*
+		 * Before SoC RAM dump is written, Sending HANG Event to notify WiFi HAL
+		 * the crash reason. WiFi HAL can use DEBUG_ATTRIBUTE_HANG_PENDING to
+		 * check the status of coredump process.
+		 */
+		dev = dhd_linux_get_primary_netdev(dhdp);
+		if (dev) {
+			wl_cfgvendor_simple_hang_event(dev, WLAN_NOTIFY_SIGNATURE);
+		}
+#endif
 		if (wifi_platform_set_coredump(dhd->adapter, dump->buf,
 			dump->bufsize, dhdp->memdump_str)) {
 			DHD_ERROR(("%s: writing SoC_RAM dump failed\n", __FUNCTION__));
