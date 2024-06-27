@@ -11824,7 +11824,7 @@ wl_cfg80211_set_country_code(struct net_device *net, char *country_code,
 
 #ifdef WL_AUTO_COUNTRY
 	ret = wl_config_autocountry(cfg, net, country_code);
-	if (ret) {
+	if (!ret) {
 		return ret;
 	}
 #endif /* WL_AUTO_COUNTRY */
