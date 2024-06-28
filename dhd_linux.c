@@ -18538,6 +18538,8 @@ void dhd_schedule_memdump(dhd_pub_t *dhdp, uint8 *buf, uint32 size)
 	}
 
 	dhd_info->scheduled_memdump = TRUE;
+	DHD_ERROR(("%s: skip_pmu_pll_reset set TRUE\n", __FUNCTION__));
+	dhdp->skip_pmu_pll_reset = TRUE;
 
 	/* bus busy bit for mem dump will be cleared in mem dump
 	* work item context, after mem dump file is written

@@ -9140,7 +9140,25 @@ dhdsdio_probe_attach(struct dhd_bus *bus, osl_t *osh, void *sdh, void *regsva,
 #ifdef DHD_DEBUG
 	DHD_ERROR(("F1 signature OK, socitype:0x%x chip:0x%4x rev:0x%x pkg:0x%x\n",
 		bus->sih->socitype, bus->sih->chip, bus->sih->chiprev, bus->sih->chippkg));
+
 	if (CHIPID(bus->sih->chip) == BCM4381_CHIP_GRPID) {
+		int val = 0;
+		val = bcmsdh_reg_read(bus->sdh, 0x1801261c,4);
+		DHD_ERROR(("0x1801261c=0x%4x\n", bcmsdh_reg_read(bus->sdh, 0x1801261c,4)));
+		val |= (1<<27);
+		val |= (1<<28);
+		bcmsdh_reg_write(bus->sdh, 0x1801261c, 4, val);
+		OSL_DELAY(120);
+		DHD_ERROR(("0x1801261c=0x%4x\n", bcmsdh_reg_read(bus->sdh, 0x1801261c,4)));
+
+		val = bcmsdh_reg_read(bus->sdh, 0x18012618,4);
+		DHD_ERROR(("0x18012618=0x%4x\n", bcmsdh_reg_read(bus->sdh, 0x18012618,4)));
+		val |= (1<<27);
+		val |= (1<<28);
+		bcmsdh_reg_write(bus->sdh, 0x18012618, 4, val);
+		OSL_DELAY(120);
+		DHD_ERROR(("0x18012618=0x%4x\n", bcmsdh_reg_read(bus->sdh, 0x18012618,4)));
+
 		DHD_ERROR(("0x18012618=0x%4x, 0x1801260c=0x%4x, 0x180331e0=0x%4x, 0x180001e8=0x%x\n",
 			bcmsdh_reg_read(bus->sdh, 0x18012618,4), bcmsdh_reg_read(bus->sdh, 0x1801260c,4),
 			bcmsdh_reg_read(bus->sdh, 0x180331e0,4), bcmsdh_reg_read(bus->sdh, 0x180001e8,4)));
@@ -10633,15 +10651,22 @@ dhd_bus_devreset(dhd_pub_t *dhdp, uint8 flag)
 			/* Stop the bus, disable F2 */
 			dhd_bus_stop(bus, FALSE);
 
-			/* Remove ARM PLL clock request */
-			bcmsdh_reg_write(bus->sdh, 0x180301e0, 4, 0);
-			OSL_DELAY(50);
-			val = bcmsdh_reg_read(bus->sdh, 0x1801261c,4);
-			/* Clear bit 27 and 28 of max_res_mask */
-			val &= ~(1<<27);
-			val &= ~(1<<28);
-			bcmsdh_reg_write(bus->sdh, 0x1801261c, 4, val);
-			OSL_DELAY(100 * 1000);
+			if (!dhdp->skip_pmu_pll_reset) {
+				/* Remove ARM PLL clock request */
+				DHD_ERROR(("%s: Remove ARM PLL clock request \n", __FUNCTION__));
+				bcmsdh_reg_write(bus->sdh, 0x180301e0, 4, 0);
+				OSL_DELAY(50);
+				val = bcmsdh_reg_read(bus->sdh, 0x1801261c,4);
+				/* Clear bit 27 and 28 of max_res_mask */
+				val &= ~(1<<27);
+				val &= ~(1<<28);
+				bcmsdh_reg_write(bus->sdh, 0x1801261c, 4, val);
+				OSL_DELAY(100 * 1000);
+			} else
+				DHD_ERROR(("%s: memdump happaned, skip Remove ARM PLL clock request \n", __FUNCTION__));
+
+			dhdp->skip_pmu_pll_reset = FALSE;
+
 			/* SDIO pad isolation */
 			devctl = bcmsdh_cfg_read(bus->sdh, SDIO_FUNC_1, SBSDIO_DEVICE_CTL, &err);
 			devctl |= SBSDIO_DEVCTL_PADS_ISO;
