@@ -11785,21 +11785,23 @@ exit:
 #endif /* EXT_REGD_INFO */
 
 #ifdef WL_AUTO_COUNTRY
-static int
-wl_config_autocountry(struct bcm_cfg80211 *cfg,
-		struct net_device *ndev, char *country_code)
+static bool wl_is_auto_cc(char *country_code)
 {
-	bool val = FALSE;
-	s32 err;
-
 	if (!country_code) {
-		return -EINVAL;
+		return FALSE;
 	}
 
 	if ((country_code[0] == '0') && (country_code[1] == '0')) {
 		/* Enable auto country for world domain (00) */
-		val = TRUE;
+		return TRUE;
 	}
+	return  FALSE;
+}
+static int
+wl_config_autocountry(struct bcm_cfg80211 *cfg,
+		struct net_device *ndev, bool val)
+{
+	s32 err;
 
 	WL_INFORM_MEM(("SYNA: autocountry %d\n", val));
 	err = wldev_iovar_setint(ndev, "autocountry", val);
@@ -11820,29 +11822,35 @@ wl_cfg80211_set_country_code(struct net_device *net, char *country_code,
 	struct wireless_dev *wdev = ndev_to_wdev(net);
 	struct wiphy *wiphy = wdev->wiphy;
 	struct bcm_cfg80211 *cfg = wiphy_priv(wiphy);
-	BCM_REFERENCE(cfg);
-
 #ifdef WL_AUTO_COUNTRY
-	ret = wl_config_autocountry(cfg, net, country_code);
-	if (ret) {
-		return ret;
-	}
+	bool autocc = wl_is_auto_cc(country_code);
 #endif /* WL_AUTO_COUNTRY */
 
+	BCM_REFERENCE(cfg);
 	if (revinfo < 0) {
 		WL_ERR(("country revinfo wrong : %d\n", revinfo));
 		ret = BCME_BADARG;
 		goto exit;
 	}
 
-	if ((wl_is_ccode_change_required(net, country_code, revinfo) == false) &&
-		!dhd_force_country_change(net)) {
-		goto exit;
-	}
-
 	if (wl_is_ccode_change_allowed(net) == false) {
 		WL_ERR(("country code change isn't allowed during AP role/NAN connected\n"));
 		ret = BCME_EPERM;
+		goto exit;
+	}
+
+#ifdef WL_AUTO_COUNTRY
+	/* try to set auto country code, if set successfully, return directly */
+	if (autocc) {
+		ret = wl_config_autocountry(cfg, net, autocc);
+		if (!ret) {
+			return ret;
+		}
+	}
+#endif /* WL_AUTO_COUNTRY */
+
+	if ((wl_is_ccode_change_required(net, country_code, revinfo) == false) &&
+		!dhd_force_country_change(net)) {
 		goto exit;
 	}
 
