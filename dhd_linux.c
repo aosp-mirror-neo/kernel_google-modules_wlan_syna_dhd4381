@@ -6872,7 +6872,20 @@ dhd_open(struct net_device *net)
 			DHD_OS_WAKE_LOCK_INIT(dhd);
 			dhd->dhd_state |= DHD_ATTACH_STATE_WAKELOCKS_INIT;
 		}
+	}
 
+#if defined(MULTIPLE_SUPPLICANT)
+#if defined(BCMSDIO)
+	if (mutex_is_locked(&_dhd_sdio_mutex_lock_) != 0) {
+		DHD_ERROR(("%s : dhd_open: call dev open before insmod complete!\n", __FUNCTION__));
+	}
+	mutex_lock(&_dhd_sdio_mutex_lock_);
+#endif /* BCMSDIO */
+#endif /* MULTIPLE_SUPPLICANT */
+
+	DHD_OS_WAKE_LOCK(&dhd->pub);
+
+	if (!dhd_download_fw_on_driverload) {
 #ifdef SHOW_LOGTRACE
 		skb_queue_head_init(&dhd->evt_trace_queue);
 
@@ -6889,16 +6902,6 @@ dhd_open(struct net_device *net)
 #endif /* SHOW_LOGTRACE */
 	}
 
-#if defined(MULTIPLE_SUPPLICANT)
-#if defined(BCMSDIO)
-	if (mutex_is_locked(&_dhd_sdio_mutex_lock_) != 0) {
-		DHD_ERROR(("%s : dhd_open: call dev open before insmod complete!\n", __FUNCTION__));
-	}
-	mutex_lock(&_dhd_sdio_mutex_lock_);
-#endif /* BCMSDIO */
-#endif /* MULTIPLE_SUPPLICANT */
-
-	DHD_OS_WAKE_LOCK(&dhd->pub);
 	dhd->pub.dongle_trap_occured = 0;
 	dhd->pub.dsack_hc_due_to_isr_delay = 0;
 	dhd->pub.dsack_hc_due_to_dpc_delay = 0;
