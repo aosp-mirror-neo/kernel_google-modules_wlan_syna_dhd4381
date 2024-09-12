@@ -14652,10 +14652,15 @@ wl_check_pmstatus_memdump(struct bcm_cfg80211 *cfg, struct net_device *ndev,
 #endif /* DHD_FW_COREDUMP && !CUSTOM_EVENT_PM_WAKE_MEMDUMP_DISABLED */
 		}
 		if (dpm_info->dpm_cont_evt_cnt > DPM_MAX_CONT_EVT_CNT) {
+#ifdef CUSTOM_EVENT_PM_WAKE_DISASSOC
 			WL_ERR(("[%s] Force Disassoc due to updated DPM event.\n",
 				ndev->name));
 			wl_cfg80211_disassoc(ndev, WLAN_REASON_DEAUTH_LEAVING);
 			dpm_info->dpm_cont_evt_cnt = 0;
+#else
+			WL_ERR(("Updated DPM event counter is above %d\n",
+				DPM_MAX_CONT_EVT_CNT));
+#endif /* CUSTOM_EVENT_PM_WAKE_DISASSOC */
 		}
 	} else {
 		dpm_info->dpm_cont_evt_cnt = 0;
