@@ -186,6 +186,8 @@ DHDCFLAGS += -Wall -Wstrict-prototypes -Wno-parentheses-equality -Dlinux -DLINUX
 	-DDHD_USE_RANDMAC \
 	-DWL_P2P_USE_RANDMAC
 
+DHDCFLAGS += -fstrict-flex-arrays=0
+
 DHDCFLAGS += -DOEM_ANDROID
 DHDCFLAGS += -DDHD_COREDUMP
 
