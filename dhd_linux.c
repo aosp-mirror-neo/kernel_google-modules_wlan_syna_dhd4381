@@ -16533,15 +16533,18 @@ void
 wl_apf_buffer_print(u8 *pc, u32 plen)
 {
 	u32 i;
-	char buf[4096] = {0};
 	int offset = 0;
+	char *buf = (char *)get_zeroed_page(GFP_KERNEL);
 
-	offset += snprintf(buf + offset, sizeof(buf) - offset, "APF program: ");
+	if (buf) {
+		offset += snprintf(buf + offset, PAGE_SIZE - offset, "APF program: ");
 
-	for (i = 1; pc && (i <= plen); pc++, i++) {
-		offset += snprintf(buf + offset, sizeof(buf) - offset, "%02x", *pc);  // Append each byte value to the buffer
+		for (i = 1; pc && (i <= plen); pc++, i++) {
+			offset += snprintf(buf + offset, sizeof(buf) - offset, "%02x", *pc);  // Append each byte value to the buffer
+		}
+		printf("%s\n", buf);
+		free_pages((unsigned long)buf, 0);
 	}
-	printf("%s\n", buf);
 }
 
 int
