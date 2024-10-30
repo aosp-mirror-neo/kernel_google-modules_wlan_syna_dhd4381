@@ -15171,7 +15171,7 @@ static s32 wl_update_bss_info(struct bcm_cfg80211 *cfg, struct net_device *ndev,
 			err = -EIO;
 			goto update_bss_info_out;
 		}
-		err = wl_inform_single_bss(cfg, bi, update_ssid);
+		err = wl_inform_single_bss(cfg, bi, update_ssid, 0);
 		if (unlikely(err)) {
 			WL_ERR(("Could not update the AP detail in cache\n"));
 			goto update_bss_info_out;
@@ -26003,7 +26003,7 @@ wl_inform_sae_target_bss(struct bcm_cfg80211 *cfg,
 	bss = CFG80211_GET_BSS(wiphy, NULL, (u8 *)evt_data->bssid.octet,
 		evt_data->ssid.SSID, MIN(evt_data->ssid.SSID_len, DOT11_MAX_SSID_LEN));
 	if (!bss) {
-		err = wl_inform_single_bss(cfg, bi, false);
+		err = wl_inform_single_bss(cfg, bi, false, 0);
 		if (unlikely(err)) {
 			WL_ERR(("Could not add the AP info into cache\n"));
 			goto out;

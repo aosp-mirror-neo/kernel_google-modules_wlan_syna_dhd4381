@@ -330,7 +330,8 @@ static u32 wl_get_ielen(struct bcm_cfg80211 *cfg)
 	return ie->offset;
 }
 
-s32 wl_inform_single_bss(struct bcm_cfg80211 *cfg, wl_bss_info_v109_t *bi, bool update_ssid)
+s32 wl_inform_single_bss(struct bcm_cfg80211 *cfg, wl_bss_info_v109_t *bi, bool update_ssid,
+	uint32 bi_len)
 {
 	struct wiphy *wiphy = bcmcfg_to_wiphy(cfg);
 	struct ieee80211_mgmt *mgmt;
@@ -355,11 +356,15 @@ s32 wl_inform_single_bss(struct bcm_cfg80211 *cfg, wl_bss_info_v109_t *bi, bool 
 	if (unlikely(dtoh32(bi->length) > WL_BSS_INFO_MAX)) {
 		WL_DBG(("Beacon is larger than buffer. Discarding\n"));
 		return err;
+	} else if (unlikely(bi_len && dtoh32(bi->length) > bi_len)) {
+		WL_ERR(("bi->length is invalid\n"));
+		return -EINVAL;
 	}
 
-	if (bi->length < (bi->ie_offset + bi->ie_length)) {
-		WL_ERR(("IE length is not Valid. IE offse:%d, len:%d\n",
-			bi->ie_offset, bi->ie_length));
+	if ((bi->length < bi->ie_length) || (bi->length < bi->ie_offset) ||
+		((bi->length - bi->ie_offset) < bi->ie_length)) {
+		WL_ERR(("IE length is not Valid. ie_offset %d, ie_length %d, length %d\n",
+		bi->ie_offset, bi->ie_length, bi->length));
 		return -EINVAL;
 	}
 
@@ -532,7 +537,7 @@ wl_inform_bss(struct bcm_cfg80211 *cfg)
 #ifdef ESCAN_CHANNEL_CACHE
 		add_roam_cache(cfg, bi);
 #endif /* ESCAN_CHANNEL_CACHE */
-		err = wl_inform_single_bss(cfg, bi, false);
+		err = wl_inform_single_bss(cfg, bi, false, 0);
 		if (unlikely(err)) {
 			WL_ERR(("bss inform failed\n"));
 		}
@@ -1261,22 +1266,28 @@ exit:
 }
 
 #ifdef WL_SCHED_SCAN
-s32 wl_cfgscan_pfn_handler(struct bcm_cfg80211 *cfg, wl_pfn_scanresult_v3_1_t *pfn_scanresult)
+s32 wl_cfgscan_pfn_handler(struct bcm_cfg80211 *cfg, wl_pfn_scanresult_v3_1_t *pfn_scanresult,
+	uint32 ev_datalen)
 {
 	s32 err = BCME_OK;
 	wl_bss_info_v109_t *bi = NULL;
+	uint32 bi_len;
 
+	bi_len = ev_datalen - OFFSETOF(wl_pfn_scanresult_v3_1_t, bss_info);
 	bi = (wl_bss_info_v109_t *)pfn_scanresult->bss_info;
 	if (!bi) {
 		WL_ERR(("Invalid pfn bss info (NULL pointer)"
 			"or invalid bss_info length\n"));
+		goto exit;
+	} else if (bi_len < sizeof(wl_bss_info_v109_t)) {
+		WL_ERR(("Invalid bss_info length\n"));
 		goto exit;
 	}
 	preempt_disable();
 #ifdef ESCAN_CHANNEL_CACHE
 	add_roam_cache(cfg, bi);
 #endif /* ESCAN_CHANNEL_CACHE */
-	err = wl_inform_single_bss(cfg, bi, false);
+	err = wl_inform_single_bss(cfg, bi, false, bi_len);
 	if (unlikely(err)) {
 		WL_ERR(("bss inform failed\n"));
 	}
@@ -1302,10 +1313,13 @@ wl_cfgscan_pfn_scanresult_handler(struct bcm_cfg80211 *cfg, bcm_struct_cfgdev *c
 	if (!pfn_scanresult) {
 		WL_ERR(("Invalid pfn scan result (NULL data)\n"));
 		goto exit;
+	} else if (ntoh32(e->datalen) < sizeof(wl_pfn_scanresult_v3_1_t)) {
+		WL_ERR(("Invalid pfn scan result (insufficient data)\n"));
+		goto exit;
 	}
 
 	if (cfg->sched_scan_req) {
-		err = wl_cfgscan_pfn_handler(cfg, pfn_scanresult);
+		err = wl_cfgscan_pfn_handler(cfg, pfn_scanresult, ntoh32(e->datalen));
 	}
 exit:
 	mutex_unlock(&cfg->scan_sync);
@@ -3242,7 +3256,7 @@ static s32 wl_escan_without_scan_cache(struct bcm_cfg80211 *cfg,
 #ifdef ROAM_CHANNEL_CACHE
 			add_roam_cache(cfg, bi);
 #endif /* ROAM_CHANNEL_CACHE */
-			err = wl_inform_single_bss(cfg, bi, false);
+			err = wl_inform_single_bss(cfg, bi, false, 0);
 #ifdef ROAM_CHANNEL_CACHE
 			/* print_roam_cache(); */
 			update_roam_cache(cfg, ioctl_version);
