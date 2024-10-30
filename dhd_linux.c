@@ -16540,7 +16540,7 @@ wl_apf_buffer_print(u8 *pc, u32 plen)
 		offset += snprintf(buf + offset, PAGE_SIZE - offset, "APF program: ");
 
 		for (i = 1; pc && (i <= plen); pc++, i++) {
-			offset += snprintf(buf + offset, sizeof(buf) - offset, "%02x", *pc);  // Append each byte value to the buffer
+			offset += snprintf(buf + offset, PAGE_SIZE - offset, "%02x", *pc);  // Append each byte value to the buffer
 		}
 		printf("%s\n", buf);
 		free_pages((unsigned long)buf, 0);
