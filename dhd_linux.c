@@ -11440,6 +11440,16 @@ dhd_legacy_preinit_ioctls(dhd_pub_t *dhd)
 	}
 #endif /* BCMDBUS */
 
+
+#ifdef SUPPORT_MULTIPLE_CLMBLOB
+	if (dhd_get_platform_naming_for_nvram_clmblob_file(CLM_BLOB,
+			dhd->info->clm_path) != BCME_OK) {
+		DHD_ERROR(("%s: Platform's clmblob file doesn't exist."
+			   " Download default clmblob file.\n",
+			   __FUNCTION__));
+	}
+#endif /* SUPPORT_MULTIPLE_CLMBLOB */
+
 	if ((ret = dhd_apply_default_clm(dhd, dhd->info->clm_path)) < 0) {
 		DHD_ERROR(("%s: CLM set failed. Ignore and continue initialization.\n",
 			__FUNCTION__));
