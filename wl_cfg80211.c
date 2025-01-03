@@ -15171,7 +15171,7 @@ static s32 wl_update_bss_info(struct bcm_cfg80211 *cfg, struct net_device *ndev,
 			err = -EIO;
 			goto update_bss_info_out;
 		}
-		err = wl_inform_single_bss(cfg, bi, update_ssid);
+		err = wl_inform_single_bss(cfg, bi, update_ssid, 0);
 		if (unlikely(err)) {
 			WL_ERR(("Could not update the AP detail in cache\n"));
 			goto update_bss_info_out;
@@ -16544,12 +16544,6 @@ static void wl_init_event_handler(struct bcm_cfg80211 *cfg)
 	cfg->evt_handler[WLC_E_PFN_SCAN_COMPLETE] = wl_cfgscan_notify_pfn_complete;
 #endif /* GSCAN_SUPPORT || WL_SCHED_SCAN */
 #ifdef GSCAN_SUPPORT
-	cfg->evt_handler[WLC_E_PFN_BEST_BATCHING] = wl_notify_gscan_event;
-	cfg->evt_handler[WLC_E_PFN_GSCAN_FULL_RESULT] = wl_notify_gscan_event;
-	cfg->evt_handler[WLC_E_PFN_BSSID_NET_FOUND] = wl_notify_gscan_event;
-	cfg->evt_handler[WLC_E_PFN_BSSID_NET_LOST] = wl_notify_gscan_event;
-	cfg->evt_handler[WLC_E_PFN_SSID_EXT] = wl_notify_gscan_event;
-	cfg->evt_handler[WLC_E_GAS_FRAGMENT_RX] = wl_notify_gscan_event;
 	cfg->evt_handler[WLC_E_ROAM_EXP_EVENT] = wl_handle_roam_exp_event;
 #endif /* GSCAN_SUPPORT */
 #ifdef RSSI_MONITOR_SUPPORT
@@ -26003,7 +25997,7 @@ wl_inform_sae_target_bss(struct bcm_cfg80211 *cfg,
 	bss = CFG80211_GET_BSS(wiphy, NULL, (u8 *)evt_data->bssid.octet,
 		evt_data->ssid.SSID, MIN(evt_data->ssid.SSID_len, DOT11_MAX_SSID_LEN));
 	if (!bss) {
-		err = wl_inform_single_bss(cfg, bi, false);
+		err = wl_inform_single_bss(cfg, bi, false, 0);
 		if (unlikely(err)) {
 			WL_ERR(("Could not add the AP info into cache\n"));
 			goto out;

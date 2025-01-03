@@ -93,16 +93,12 @@ extern void wl_cfg80211_set_passive_scan(struct net_device *dev, char *command);
 extern s32 wl_notify_pfn_status(struct bcm_cfg80211 *cfg, bcm_struct_cfgdev *cfgdev,
 	const wl_event_msg_t *e, void *data);
 #endif /* PNO_SUPPORT */
-#ifdef GSCAN_SUPPORT
-extern s32 wl_notify_gscan_event(struct bcm_cfg80211 *cfg, bcm_struct_cfgdev *cfgdev,
-	const wl_event_msg_t *e, void *data);
-#endif /* GSCAN_SUPPORT */
 
 #ifdef WL_SCHED_SCAN
 extern s32 wl_cfgscan_pfn_scanresult_handler(struct bcm_cfg80211 *cfg, bcm_struct_cfgdev *cfgdev,
 	const wl_event_msg_t *e, void *data);
 extern s32 wl_cfgscan_pfn_handler(struct bcm_cfg80211 *cfg,
-	wl_pfn_scanresult_v3_1_t *pfn_scanresult);
+	wl_pfn_scanresult_v3_1_t *pfn_scanresult, uint32 ev_datalen);
 #endif /* WL_SCHED_SCAN */
 
 #if defined(GSCAN_SUPPORT) || defined(WL_SCHED_SCAN)
@@ -158,7 +154,8 @@ extern s32 wl_cfgscan_remain_on_channel(struct wiphy *wiphy, bcm_struct_cfgdev *
 extern s32 wl_cfgscan_cancel_remain_on_channel(struct wiphy *wiphy,
 	bcm_struct_cfgdev *cfgdev, u64 cookie);
 extern chanspec_t wl_freq_to_chanspec(int freq);
-extern s32 wl_inform_single_bss(struct bcm_cfg80211 *cfg, wl_bss_info_v109_t *bi, bool update_ssid);
+extern s32 wl_inform_single_bss(struct bcm_cfg80211 *cfg, wl_bss_info_v109_t *bi, bool update_ssid,
+	uint32 bi_len);
 #ifdef WL_GET_RCC
 extern int wl_android_get_roam_scan_chanlist(struct bcm_cfg80211 *cfg);
 extern int wl_android_get_roam_scan_freqlist(struct bcm_cfg80211 *cfg);

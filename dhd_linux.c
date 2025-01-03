@@ -12137,9 +12137,6 @@ dhd_legacy_preinit_ioctls(dhd_pub_t *dhd)
 #endif
 #ifdef PNO_SUPPORT
 	setbit(mask, WLC_E_PFN_NET_FOUND);
-	setbit(mask, WLC_E_PFN_BEST_BATCHING);
-	setbit(mask, WLC_E_PFN_BSSID_NET_FOUND);
-	setbit(mask, WLC_E_PFN_BSSID_NET_LOST);
 #endif /* PNO_SUPPORT */
 	/* enable dongle roaming event */
 #ifdef WL_CFG80211
@@ -12203,9 +12200,7 @@ dhd_legacy_preinit_ioctls(dhd_pub_t *dhd)
 	setbit(mask, WLC_E_RSSI_LQM);
 #endif /* RSSI_MONITOR_SUPPORT */
 #ifdef GSCAN_SUPPORT
-	setbit(mask, WLC_E_PFN_GSCAN_FULL_RESULT);
 	setbit(mask, WLC_E_PFN_SCAN_COMPLETE);
-	setbit(mask, WLC_E_PFN_SSID_EXT);
 	setbit(mask, WLC_E_ROAM_EXP_EVENT);
 #endif /* GSCAN_SUPPORT */
 	setbit(mask, WLC_E_RSSI_LQM);
